@@ -1,0 +1,97 @@
+"""Web API: session login + rate limit, auth on every route, feed, review actions, file serving."""
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import delete
+
+from app import auth
+from app.core.models import AuditLog, AuthFailure, ReviewAction
+
+
+@pytest.fixture(scope="module")
+def client(ingested):
+    from app.api import app
+    from app.core.db import session
+    with session() as s:
+        auth.set_password(s, "prof", "a long enough password")
+    with TestClient(app) as c:
+        yield c
+
+
+def login(c, pw="a long enough password", ip="192.0.2.50"):
+    return c.post("/api/login", json={"name": "prof", "password": pw}, headers={"cf-connecting-ip": ip})
+
+
+def test_everything_needs_login(client):
+    client.post("/api/logout")
+    for path in ("/api/me", "/api/overview", "/api/blocks", "/api/feed", "/api/search?q=U10",
+                 "/api/files/sch/power.kicad_sch", "/api/parts/U10", "/api/help/connector"):
+        assert client.get(path).status_code == 401, path
+    assert client.get("/api/health").json() == {"ok": True}
+
+
+def test_login_and_rate_limit(client):
+    from app.core.db import session
+    for _ in range(10):
+        assert login(client, "wrong", ip="192.0.2.99").status_code == 401
+    r = login(client, ip="192.0.2.99")  # even the right password is refused while blocked
+    assert r.status_code == 429 and "try again in" in r.json()["detail"] and r.headers["retry-after"]
+    assert login(client, ip="192.0.2.50").status_code == 200  # other IP unaffected
+    assert client.get("/api/me").json() == {"user": "prof"}
+    with session() as s:
+        s.execute(delete(AuthFailure))
+
+
+def test_blocks_and_overview(client):
+    login(client)
+    blocks = client.get("/api/blocks").json()
+    assert len(blocks) == 12 and {b["key"] for b in blocks} >= {"power", "cm5", "drv"}
+    assert next(b for b in blocks if b["key"] == "drvpwr")["pill"] == "1 fail"  # KO-15 on U13
+    assert client.get("/api/overview").json()["data"]["counts"]["parts"] == 1179
+
+
+def test_search_and_locate(client):
+    login(client)
+    r = client.get("/api/search", params={"q": "U10"}).json()
+    assert r["parts"][0]["ref"] == "U10"
+    assert any(c["id"] == "CM5-09" for c in client.get("/api/search", params={"q": "CM5-09"}).json()["checks"])
+    loc = client.get("/api/locate", params={"refs": "J57", "nets": "CM5_3V3"}).json()
+    assert loc["refs"][0]["sheet"] == "cm5.kicad_sch"
+    assert {(p["ref"], p["pin"]) for p in loc["pads"]} >= {("J57", "84"), ("J57", "86")}
+
+
+def test_files_only_kicad_sources(client):
+    login(client)
+    assert client.get("/api/files/sch/power.kicad_sch").text.startswith("(kicad_sch")
+    assert client.get("/api/files/pcb/mainboard.kicad_pcb").status_code == 200
+    for bad in ("/api/files/sch/mainboard.kicad_pro", "/api/files/sch/..%2F..%2Fpartlist.json",
+                "/api/files/pdf/U10.pdf", "/api/files/sch/nope.kicad_sch"):
+        assert client.get(bad).status_code == 404, bad
+
+
+def test_feed_review_and_run_check(client):
+    from app.core.db import session
+    login(client)
+    feed = client.get("/api/feed").json()
+    ko3 = next(i for i in feed if i["id"] == "KO-03")
+    assert ko3["evidence"][0]["page"] == 20 and ko3["reviews"] == []
+    assert client.post("/api/review/finding:KO-03", json={"action": "comment", "comment": "check CM5 p.20"}).status_code == 200
+    assert client.post("/api/review/finding:KO-03", json={"action": "comment"}).status_code == 422
+    assert client.post("/api/review/finding:NOPE", json={"action": "accept"}).status_code == 404
+    assert client.post("/api/checks/PWR-04/run").json()["verdict"] == "NEEDS-REVIEW"
+    feed = client.get("/api/feed").json()
+    assert next(i for i in feed if i["id"] == "KO-03")["reviews"][0]["comment"] == "check CM5 p.20"
+    assert any(i["kind"] == "check_result" and i["id"] == "PWR-04" and i["user"] == "prof" for i in feed)
+    with session() as s:
+        s.add(AuditLog(user="prof", tool="get_net", args={"name": "+3V3"}, verdict="INFO"))
+    assert all(i["kind"] != "lookup" for i in client.get("/api/feed").json())
+    assert any(i["kind"] == "lookup" and "get_net" in i["title"] for i in client.get("/api/feed", params={"lookups": True}).json())
+    with session() as s:
+        s.execute(delete(ReviewAction))
+
+
+def test_run_jobs_dedupe(client):
+    login(client)
+    first = client.post("/api/runs/erc").json()
+    second = client.post("/api/runs/erc").json()
+    assert first["queued"] and not second["queued"]
+    assert client.post("/api/runs/spice").status_code == 404

@@ -9,6 +9,7 @@ x-app: &app
     # code mounted so edits apply on restart; the image also contains a copy for a plain build
     - ./app:/srv/app:ro
     - ./tests:/srv/tests:ro
+    - ./docs:/srv/docs:ro
   depends_on:
     db: { condition: service_healthy }
   restart: unless-stopped

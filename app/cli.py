@@ -2,16 +2,18 @@
   python -m app.cli token create <user>    prints a new MCP token once (store it in the user's connector)
   python -m app.cli token revoke <user>    revokes all of the user's tokens
   python -m app.cli token list
-  python -m app.cli user create <name>     sets a web-UI password (prompted)
+  python -m app.cli user create <name>     sets a web-UI password (prompted, or PCBR_PASSWORD for scripts)
+  python -m app.cli user delete <name>
   python -m app.cli audit [n]              last n MCP calls"""
 import getpass
+import os
 import sys
 
 from sqlalchemy import select
 
 from app import auth
 from app.core.db import init_db, session
-from app.core.models import AuditLog, McpToken
+from app.core.models import AuditLog, McpToken, WebUser
 
 
 def main(argv):
@@ -28,11 +30,16 @@ def main(argv):
                 print(f"{t.id:4} {t.user:20} created {t.created_at:%Y-%m-%d %H:%M} "
                       f"{'revoked ' + format(t.revoked_at, '%Y-%m-%d %H:%M') if t.revoked_at else 'active'}")
         elif cmd == ["user", "create"] and len(argv) == 3:
-            pw = getpass.getpass("password (12+ chars): ")
-            if pw != getpass.getpass("again: "):
+            pw = os.environ.get("PCBR_PASSWORD") or getpass.getpass("password (12+ chars): ")
+            if "PCBR_PASSWORD" not in os.environ and pw != getpass.getpass("again: "):
                 sys.exit("passwords differ")
             auth.set_password(s, argv[2], pw)
             print(f"web user {argv[2]} saved")
+        elif cmd == ["user", "delete"] and len(argv) == 3:
+            u = s.get(WebUser, argv[2])
+            if u:
+                s.delete(u)
+            print(f"web user {argv[2]} {'deleted' if u else 'not found'}")
         elif argv[:1] == ["audit"]:
             n = int(argv[1]) if len(argv) > 1 else 20
             for a in reversed(s.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(n)).all()):

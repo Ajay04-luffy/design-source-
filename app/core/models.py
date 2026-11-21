@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -65,6 +65,8 @@ class Pin(Base):
     name: Mapped[str] = mapped_column(String(64))
     type: Mapped[str] = mapped_column(String(32))
     net: Mapped[str] = mapped_column(String(128), index=True)
+    x: Mapped[float | None] = mapped_column(Float)  # pad centre on the board, mm (board file coordinates)
+    y: Mapped[float | None] = mapped_column(Float)
 
 
 class Net(Base):
@@ -124,9 +126,10 @@ class Finding(Base):
 
 
 class ReviewAction(Base):
-    __tablename__ = "review_action"
+    """Accept / reject / comment on a feed item. target = 'finding:KO-03' | 'check_result:12' | 'tool_run:<id>'."""
+    __tablename__ = "review"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    finding_id: Mapped[str] = mapped_column(ForeignKey("finding.id"), index=True)
+    target: Mapped[str] = mapped_column(String(80), index=True)
     user: Mapped[str] = mapped_column(String(64))
     action: Mapped[str] = mapped_column(String(16))  # accept | reject | comment
     comment: Mapped[str | None] = mapped_column(Text)

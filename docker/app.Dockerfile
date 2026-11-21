@@ -19,3 +19,4 @@ ENV FASTEMBED_CACHE_PATH=/models
 RUN python -c "from fastembed import TextEmbedding; TextEmbedding('$EMBED_MODEL')"
 COPY app ./app
 COPY tests ./tests
+COPY docs ./docs

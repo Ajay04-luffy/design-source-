@@ -1,0 +1,27 @@
+async page => {
+  const out = {};
+  await page.setViewportSize({ width: 1500, height: 950 });
+  await page.goto('http://127.0.0.1:8080/');
+  await page.waitForFunction(() => document.querySelector('#name') || /of 111 checks/.test(document.body.innerText));
+  if (await page.locator('#name').count()) {
+    await page.fill('#name', 'e2e'); await page.fill('#pw', process.env.E2E_PASSWORD);
+    await page.getByRole('button', { name: 'Log in' }).click();
+  }
+  await page.waitForFunction(() => /[1-9][0-9]* to review/.test(document.body.innerText)); await page.waitForSelector('article');
+  out.totals = await page.locator('[aria-label="Check totals"]').innerText();
+  out.ko03 = await page.locator('article', { hasText: 'Likely FAIL of CM5-09' }).count();
+  await page.goto('http://127.0.0.1:8080/view?refs=J57&nets=CM5_3V3');
+  await page.waitForFunction(() => /J57 on cm5\.kicad_sch|J57 not found on the schematic/.test(document.body.innerText), null, { timeout: 90000 });
+  out.schStatus = await page.locator('[aria-live="polite"]').first().innerText();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: '/tmp/pcbr-ui-sch.png' });
+  await page.getByRole('button', { name: 'PCB', exact: true }).click();
+  await page.waitForFunction(() => /selected; rings mark|not found on the board/.test(document.body.innerText), null, { timeout: 150000 });
+  await page.waitForTimeout(1500);
+  out.pcbStatus = await page.locator('[aria-live="polite"]').first().innerText();
+  await page.screenshot({ path: '/tmp/pcbr-ui-pcb.png' });
+  await page.fill('#search', 'U10');
+  await page.waitForSelector('text=TPS62933');
+  out.search = await page.getByRole('button', { name: /U10/ }).first().innerText();
+  return JSON.stringify(out);
+}

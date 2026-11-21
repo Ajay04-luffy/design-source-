@@ -1,8 +1,23 @@
+"""REST API for the web UI. Everything except /health and /api/login needs a logged-in session."""
+import os
+import re
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from pydantic import BaseModel
+from sqlalchemy import func, or_, select
+from starlette.middleware.sessions import SessionMiddleware
 
-from app.core.db import init_db
+from app import auth, services
+from app.core.db import DATA_DIR, SessionLocal, init_db
+from app.core.evidence import cap
+from app.core.models import (AuditLog, Block, Check, CheckResult, Component, Finding, Job, Net, Pin, ReviewAction,
+                             ToolRun)
+
+DOCS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs")
+LOOKUP_TOOLS = ("design_overview", "get_block", "get_component", "get_net", "trace_path", "search_docs", "list_checks")
 
 
 @asynccontextmanager
@@ -11,10 +26,265 @@ async def lifespan(_app):
     yield
 
 
-app = FastAPI(title="PCB review", lifespan=lifespan)
+app = FastAPI(title="PCB review", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+_secret = os.environ.get("SESSION_SECRET", "")
+if len(_secret) < 32:
+    raise RuntimeError("SESSION_SECRET must be set (32+ random characters) in .env")
+app.add_middleware(SessionMiddleware, secret_key=_secret, session_cookie="pcbr_session", max_age=12 * 3600,
+                   same_site="lax", https_only=os.environ.get("PUBLIC_BASE_URL", "").startswith("https://"))
+
+
+def db():
+    s = SessionLocal()
+    try:
+        yield s
+        s.commit()
+    except Exception:
+        s.rollback()
+        raise
+    finally:
+        s.close()
+
+
+def user(request: Request):
+    name = request.session.get("user")
+    if not name:
+        raise HTTPException(401, "login required")
+    return name
+
+
+@app.exception_handler(services.NotFound)
+async def not_found(_req, e):
+    return JSONResponse({"detail": str(e)}, status_code=404)
 
 
 @app.get("/health")
 @app.get("/api/health")
 def health():
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- session
+
+class Login(BaseModel):
+    name: str
+    password: str
+
+
+@app.post("/api/login")
+def login(body: Login, request: Request, s=Depends(db)):
+    ip = auth.client_ip({k.lower(): v for k, v in request.headers.items()}, request.client and request.client.host)
+    if auth.is_blocked(s, ip, "web"):
+        auth.record_failure(s, ip, "web", f"blocked attempt for {body.name[:40]}", blocked=True)
+        mins = auth.retry_after_minutes(s, ip, "web")
+        s.commit()
+        raise HTTPException(429, f"too many attempts, try again in {mins} minutes", headers={"retry-after": str(60 * mins)})
+    if not auth.check_password(s, body.name, body.password):
+        auth.record_failure(s, ip, "web", f"bad login for {body.name[:40]}")
+        s.commit()
+        raise HTTPException(401, "wrong name or password")
+    request.session.clear()
+    request.session["user"] = body.name
+    return {"user": body.name}
+
+
+@app.post("/api/logout")
+def logout(request: Request):
+    request.session.clear()
+    return {"ok": True}
+
+
+@app.get("/api/me")
+def me(u=Depends(user)):
+    return {"user": u}
+
+
+# ---------------------------------------------------------------- design data
+
+@app.get("/api/overview")
+def overview(u=Depends(user), s=Depends(db)):
+    return services.design_overview(s)
+
+
+def block_pill(checks, findings):
+    st = [c.status for c in checks]
+    fails = sum(f.verdict == "FAIL" and f.status == "OPEN" for f in findings)
+    if fails:
+        return f"{fails} fail"
+    if "BLOCKED" in st:
+        return f"Blocked: {st.count('BLOCKED')} of {len(st)}"
+    if st and all(x == "PASS" for x in st):
+        return f"{len(st)} / {len(st)}"
+    return f"{st.count('NEEDS-REVIEW')} to review"
+
+
+@app.get("/api/blocks")
+def blocks(u=Depends(user), s=Depends(db)):
+    v = services.active_version(s)
+    out = []
+    for b in s.scalars(select(Block).where(Block.version_id == v.id).order_by(Block.no)):
+        checks = s.scalars(select(Check).where(Check.id.in_(b.check_ids))).all()
+        fs = services.findings_touching(s, refs=b.refs)
+        out.append({"key": b.key, "no": b.no, "title": b.title, "type": b.generic_type, "parts": len(b.refs),
+                    "rails": b.rails, "checks": len(checks),
+                    "status": {k: sum(c.status == k for c in checks) for k in ("PASS", "FAIL", "NEEDS-REVIEW", "BLOCKED")},
+                    "open_findings": sum(f.status == "OPEN" for f in fs), "pill": block_pill(checks, fs)})
+    return out
+
+
+@app.get("/api/checks")
+def checks(block: str | None = None, status: str | None = None, u=Depends(user), s=Depends(db)):
+    return services.list_checks(s, block=block, status=status, page_size=200)
+
+
+@app.get("/api/checks/{check_id}")
+def check(check_id: str, u=Depends(user), s=Depends(db)):
+    return services.get_check(s, check_id, record=False)
+
+
+@app.post("/api/checks/{check_id}/run")
+def run_check(check_id: str, u=Depends(user), s=Depends(db)):
+    """Phase 1: gathers the check's evidence and records the result in the feed (rules arrive in Phase 2)."""
+    return services.get_check(s, check_id, user=u, via="web", record=True)
+
+
+@app.get("/api/parts/{ref}")
+def part(ref: str, u=Depends(user), s=Depends(db)):
+    return services.get_component(s, ref)
+
+
+@app.get("/api/nets/{name:path}")
+def net(name: str, page: int = 1, u=Depends(user), s=Depends(db)):
+    return services.get_net(s, name, page=page)
+
+
+@app.get("/api/search")
+def search(q: str, u=Depends(user), s=Depends(db)):
+    v = services.active_version(s)
+    q = q.strip()
+    if len(q) < 2:
+        return {"parts": [], "nets": [], "checks": []}
+    like = f"%{q}%"
+    parts = s.scalars(select(Component).where(Component.version_id == v.id, or_(
+        Component.ref.ilike(q), Component.value.ilike(like), Component.mpn.ilike(like))).order_by(
+        func.length(Component.ref), Component.ref).limit(15)).all()
+    nets = s.scalars(select(Net).where(Net.version_id == v.id, Net.name.ilike(like)).order_by(func.length(Net.name)).limit(15)).all()
+    cks = s.scalars(select(Check).where(or_(Check.id.ilike(like), Check.text.ilike(like))).order_by(Check.id).limit(15)).all()
+    return {"parts": [{"ref": c.ref, "value": c.value, "block": c.block_key} for c in parts],
+            "nets": [{"name": n.name, "pins": n.pin_count, "rail": n.is_rail} for n in nets],
+            "checks": [{"id": c.id, "status": c.status, "text": cap(c.text, 100)} for c in cks]}
+
+
+@app.get("/api/locate")
+def locate(refs: str = "", nets: str = "", u=Depends(user), s=Depends(db)):
+    """Where to show things in the viewer: each ref's schematic sheet, and board pad positions for the nets."""
+    v = services.active_version(s)
+    rl = [r for r in refs.split(",") if r][:40]
+    nl = [n for n in nets.split(",") if n][:10]
+    comps = s.scalars(select(Component).where(Component.version_id == v.id, Component.ref.in_(rl))).all()
+    pads = s.execute(select(Pin.net, Pin.ref, Pin.pin, Pin.x, Pin.y).where(
+        Pin.version_id == v.id, Pin.net.in_(nl), Pin.x.is_not(None))).all()
+    return {"refs": [{"ref": c.ref, "sheet": f"{c.sheet}.kicad_sch" if c.sheet else None, "pcb": c.pcb} for c in comps],
+            "pads": [{"net": n, "ref": r, "pin": p, "x": x, "y": y} for n, r, p, x, y in pads[:2000]]}
+
+
+@app.get("/api/sheets")
+def sheets(u=Depends(user), s=Depends(db)):
+    """Root sheet first, then the others: the order KiCanvas needs its sources in."""
+    v = services.active_version(s)
+    files = sorted(os.listdir(os.path.join(DATA_DIR, "design", v.id, "hw/mainboard")))
+    sch = [f for f in files if f.endswith(".kicad_sch")]
+    return {"version": v.id, "schematic": ["mainboard.kicad_sch"] + [f for f in sch if f != "mainboard.kicad_sch"],
+            "board": "mainboard.kicad_pcb"}
+
+
+@app.get("/api/files/{kind}/{name}")
+def design_file(kind: str, name: str, u=Depends(user), s=Depends(db)):
+    """KiCad sources for the viewer only (schematic sheets and the board). Datasheets are never served."""
+    v = services.active_version(s)
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+\.(kicad_sch|kicad_pcb)", name) or kind not in ("sch", "pcb"):
+        raise HTTPException(404)
+    folder = "hw/mainboard" if kind == "sch" else "hw/v2"
+    path = os.path.join(DATA_DIR, "design", v.id, folder, name)
+    if not os.path.isfile(path):
+        raise HTTPException(404)
+    return FileResponse(path, media_type="text/plain", headers={"cache-control": "private, max-age=3600"})
+
+
+@app.get("/api/help/connector", response_class=PlainTextResponse)
+def connector_help(u=Depends(user)):
+    with open(os.path.join(DOCS_DIR, "CONNECTOR-SETUP.md"), encoding="utf-8") as f:
+        return f.read()
+
+
+# ---------------------------------------------------------------- findings feed
+
+def reviews_for(s, targets):
+    out = {}
+    for r in s.scalars(select(ReviewAction).where(ReviewAction.target.in_(targets)).order_by(ReviewAction.at)):
+        out.setdefault(r.target, []).append({"user": r.user, "action": r.action, "comment": r.comment, "at": r.at})
+    return out
+
+
+@app.get("/api/feed")
+def feed(lookups: bool = False, limit: int = 100, u=Depends(user), s=Depends(db)):
+    items = []
+    for f in s.scalars(select(Finding).where(Finding.status != "SUPERSEDED")):
+        items.append({"kind": "finding", "target": f"finding:{f.id}", "id": f.id, "verdict": f.verdict, "severity": f.severity,
+                      "status": f.status, "check_id": f.check_id, "title": f.title, "note": f.note, "source": f.source,
+                      "evidence": [e.model_dump(exclude_none=True) for e in services.finding_evidence(s, f)],
+                      "refs": f.refs, "nets": f.nets, "user": None, "at": f.created_at})
+    for r in s.scalars(select(CheckResult).order_by(CheckResult.at.desc()).limit(limit)):
+        items.append({"kind": "check_result", "target": f"check_result:{r.id}", "id": r.check_id, "verdict": r.verdict,
+                      "check_id": r.check_id, "title": r.summary, "evidence": r.evidence, "refs": [], "nets": [],
+                      "user": r.user, "via": r.via, "at": r.at})
+    for t in s.scalars(select(ToolRun).where(ToolRun.kind.in_(["erc", "drc"])).order_by(ToolRun.created_at.desc()).limit(20)):
+        summ = t.summary or {}
+        title = (f"{t.kind.upper()} ({t.status}): " + ", ".join(f"{g} {v['total']}" for g, v in summ.items()
+                                                                if isinstance(v, dict) and "total" in v)) if t.status == "done" else f"{t.kind.upper()} {t.status}"
+        items.append({"kind": "tool_run", "target": f"tool_run:{t.id}", "id": t.id, "verdict": "INFO" if t.status == "done" else "NEEDS-REVIEW",
+                      "title": title, "evidence": [{"label": "TOOL-VERIFIED", "tool": t.kind, "run_id": t.id}] if t.status == "done" else [],
+                      "detail": summ, "refs": [], "nets": [], "user": t.user, "at": t.finished_at or t.created_at})
+    if lookups:
+        for a in s.scalars(select(AuditLog).where(AuditLog.tool.in_(LOOKUP_TOOLS)).order_by(AuditLog.at.desc()).limit(limit)):
+            items.append({"kind": "lookup", "target": None, "id": a.id, "verdict": a.verdict, "title": f"{a.tool}({a.args})",
+                          "evidence": [], "refs": [], "nets": [], "user": a.user, "at": a.at})
+    items.sort(key=lambda i: i["at"] or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+    items = items[:limit]
+    rv = reviews_for(s, [i["target"] for i in items if i["target"]])
+    for i in items:
+        i["reviews"] = rv.get(i["target"], [])
+    return items
+
+
+class Review(BaseModel):
+    action: str
+    comment: str | None = None
+
+
+@app.post("/api/review/{target}")
+def review(target: str, body: Review, u=Depends(user), s=Depends(db)):
+    kind, _, key = target.partition(":")
+    exists = {"finding": lambda: s.get(Finding, key), "check_result": lambda: key.isdigit() and s.get(CheckResult, int(key)),
+              "tool_run": lambda: s.get(ToolRun, key)}.get(kind, lambda: None)()
+    if not exists:
+        raise HTTPException(404, f"unknown feed item {target}")
+    if body.action not in ("accept", "reject", "comment") or (body.action == "comment" and not (body.comment or "").strip()):
+        raise HTTPException(422, "action must be accept, reject or comment (comment needs text)")
+    s.add(ReviewAction(target=target, user=u, action=body.action, comment=(body.comment or "").strip()[:2000] or None))
+    if kind == "finding" and body.action in ("accept", "reject"):
+        exists.status = "ACCEPTED" if body.action == "accept" else "REJECTED"
+    return {"ok": True}
+
+
+@app.post("/api/runs/{kind}")
+def start_run(kind: str, u=Depends(user), s=Depends(db)):
+    if kind not in ("erc", "drc"):
+        raise HTTPException(404)
+    busy = s.scalar(select(func.count()).select_from(Job).where(Job.kind == kind, Job.status.in_(["queued", "running"])))
+    if busy:
+        return {"queued": False, "detail": f"a {kind.upper()} run is already queued or running"}
+    j = Job(kind=kind, payload={"user": u})
+    s.add(j)
+    s.flush()
+    return {"queued": True, "job": j.id}

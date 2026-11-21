@@ -33,5 +33,15 @@ def init_db():
     from app.core import models  # noqa: F401  (registers tables)
     with engine.begin() as c:
         c.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-    # shortcut: create_all instead of migrations, upgrade to Alembic once a released schema must change in place
+    # shortcut: create_all + idempotent ALTERs instead of migrations; move to Alembic before the first server release
     Base.metadata.create_all(engine)
+    with engine.begin() as c:
+        for stmt in UPGRADES:
+            c.execute(text(stmt))
+
+
+UPGRADES = [
+    "ALTER TABLE pin ADD COLUMN IF NOT EXISTS x double precision",
+    "ALTER TABLE pin ADD COLUMN IF NOT EXISTS y double precision",
+    "DROP TABLE IF EXISTS review_action",
+]

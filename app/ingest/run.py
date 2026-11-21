@@ -82,7 +82,9 @@ def ingest(src=DESIGN_SOURCE, with_docs=False):
                             lcsc=p.get("lcsc") or None, description=p.get("description"), role=p.get("role"),
                             sourcing=p.get("sourcing"), on_pcb=True, pcb=p.get("board")))
             for pin in p.get("pins") or []:
-                pins.append({"ref": r, "pin": pin["pin"], "name": pin["name"], "type": pin["type"], "net": pin["net"]})
+                pad = pin.get("pad") or {}
+                pins.append({"ref": r, "pin": pin["pin"], "name": pin["name"], "type": pin["type"], "net": pin["net"],
+                             "x": pad.get("x"), "y": pad.get("y")})
         for r in facts["pcb_only"]:  # H1-H8 mounting holes: on the board, not in the schematic
             s.add(Component(version_id=vid, ref=r, value="mounting hole", footprint="", sheet="", on_pcb=True))
         s.add_all(Pin(version_id=vid, **p) for p in pins)
@@ -102,14 +104,20 @@ def ingest(src=DESIGN_SOURCE, with_docs=False):
                           block_key=block_of_check.get(c["id"]), method=METHOD.get(c["type"], "HUMAN-REVIEW"),
                           status="BLOCKED" if c["id"] in BLOCKED_CHECKS else "NEEDS-REVIEW"))
 
-        s.execute(delete(Finding).where(Finding.source == "ingest", Finding.version_id == vid))
-        seen = {}
+        # ingest findings keep their first-seen time across re-ingests; ones that no longer occur are removed
+        prior = {f.id: f for f in s.scalars(select(Finding).where(Finding.source == "ingest", Finding.version_id == vid))}
+        seen, keep = {}, set()
         for f in findings:
             seen[f["id"]] = seen.get(f["id"], 0) + 1
-            s.add(Finding(id=f"{f['id']}-{seen[f['id']]}"[:32], version_id=vid, source="ingest", title=f["title"],
-                          severity=f["severity"], verdict="INFO" if f["severity"] == "info" else "FAIL",
-                          evidence=[{"label": "TOOL-VERIFIED", "tool": "ingest", "excerpt": json.dumps(f["detail"])[:300]}]
-                          if f["detail"] else [{"label": "TOOL-VERIFIED", "tool": "ingest", "excerpt": f["title"]}]))
+            fid = f"{f['id']}-{seen[f['id']]}"[:32]
+            keep.add(fid)
+            ev = [{"label": "TOOL-VERIFIED", "tool": "ingest", "excerpt": (json.dumps(f["detail"]) if f["detail"] else f["title"])[:300]}]
+            s.merge(Finding(id=fid, version_id=vid, source="ingest", title=f["title"], severity=f["severity"],
+                            verdict="INFO" if f["severity"] == "info" else "FAIL", evidence=ev,
+                            status=prior[fid].status if fid in prior else "OPEN",
+                            **({"created_at": prior[fid].created_at} if fid in prior else {})))
+        for fid in set(prior) - keep:
+            s.delete(prior[fid])
         with open(SEED, encoding="utf-8") as fh:
             for k in yaml.safe_load(fh):
                 old = s.get(Finding, k["id"])

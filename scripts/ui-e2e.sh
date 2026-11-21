@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Browser check of the web UI against the running stack (needs playwright-cli: npm i -g @playwright/cli).
+# Creates a throwaway web user "e2e", runs tests/e2e/ui-check.js, deletes the user. Screenshots: /tmp/pcbr-ui-*.png
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export E2E_PASSWORD=$(openssl rand -hex 12)
+docker compose exec -T -e PCBR_PASSWORD="$E2E_PASSWORD" api python -m app.cli user create e2e >/dev/null
+# the check runs inside playwright-cli's background process, which doesn't see this shell's env: inline the password
+check=$(mktemp "${TMPDIR:-/tmp}/ui-check.XXXXXX")
+sed "s/process.env.E2E_PASSWORD/'$E2E_PASSWORD'/" tests/e2e/ui-check.js > "$check"
+trap 'rm -f "$check"; docker compose exec -T api python -m app.cli user delete e2e >/dev/null; playwright-cli close >/dev/null 2>&1 || true' EXIT INT TERM
+playwright-cli delete-data >/dev/null 2>&1 || true   # start logged out (closes the browser, so before open)
+playwright-cli open >/dev/null
+if ! out=$(playwright-cli --raw run-code --filename="$check" 2>&1); then echo "$out" | tail -20; exit 1; fi
+out=$(echo "$out" | tail -1)
+echo "$out"
+echo "$out" | python3 -c '
+import json, sys
+r = json.loads(json.loads(sys.stdin.read()))
+checks = {
+  "check totals shown": "110 to review" in r["totals"] and "1 blocked" in r["totals"],
+  "feed shows KO-03": r["ko03"] == 1,
+  "schematic jumps to J57 on cm5.kicad_sch": "J57 on cm5.kicad_sch" in r["schStatus"],
+  "board selects J57 and rings 13 CM5_3V3 pads": "J57 selected" in r["pcbStatus"] and "13 net pads" in r["pcbStatus"],
+  "search finds U10": r["search"].startswith("U10 TPS62933"),
+}
+for k, ok in checks.items():
+    print("PASS " if ok else "FAIL ", k)
+sys.exit(0 if all(checks.values()) else 1)'

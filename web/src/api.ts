@@ -1,0 +1,57 @@
+export type Verdict = "PASS" | "FAIL" | "NEEDS-REVIEW" | "BLOCKED" | "INFO" | "ERROR";
+
+export type Evidence = {
+  label: "TOOL-VERIFIED" | "DATASHEET-CITED" | "AI-REASONING";
+  tool?: string;
+  run_id?: string;
+  file?: string;
+  page?: number;
+  section?: string;
+  match?: "exact" | "series";
+  excerpt?: string;
+};
+
+export type Envelope = {
+  verdict: Verdict;
+  summary: string;
+  data: any;
+  evidence: Evidence[];
+  explain_to_user: string;
+  view_url?: string;
+};
+
+export type FeedItem = {
+  kind: "finding" | "check_result" | "tool_run" | "lookup";
+  target: string | null;
+  id: string;
+  verdict: Verdict;
+  severity?: string;
+  status?: string;
+  check_id?: string;
+  title: string;
+  note?: string;
+  source?: string;
+  evidence: Evidence[];
+  refs: string[];
+  nets: string[];
+  user?: string | null;
+  via?: string;
+  at: string;
+  reviews: { user: string; action: string; comment?: string; at: string }[];
+};
+
+export class Unauthorized extends Error {}
+
+export async function api<T = any>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(path, {
+    credentials: "same-origin",
+    ...init,
+    headers: { "content-type": "application/json", ...(init?.headers || {}) },
+  });
+  if (r.status === 401) throw new Unauthorized((await r.json().catch(() => ({}))).detail || "login required");
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `${r.status} ${r.statusText}`);
+  return r.json();
+}
+
+export const post = <T = any>(path: string, body?: unknown) =>
+  api<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
