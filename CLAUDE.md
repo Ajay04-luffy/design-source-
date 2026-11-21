@@ -18,6 +18,16 @@ Never guess part values, pins or nets.
 - `docker/phase0-archtest/` is a throwaway arm64/amd64 probe for kicad-cli and ngspice.
 - `data/` (gitignored) holds all runtime state. The Phase 0 runs are in `data/phase0/`.
 
+## Deployment (see the prompt's "Deployment & migration" section and `docs/DEPLOYMENT.md`)
+- **Domain `zdime.in`, tunnel hostname `review.zdime.in`.** Named Cloudflare Tunnel; Cloudflare handles HTTPS. Touch only the `review` record, and never touch zdime.com.
+- **Stage 1 (now):** Docker Compose on the owner's Mac (Apple Silicon), exposed only through `cloudflared`.
+- **Stage 2 (later):** the owner's Linux server (amd64, i9 11th Gen, 128 GB RAM, 2 TB SSD, Ubuntu 24.04). Same tunnel and same URL; no VPN and no inbound ports. The worker runs SPICE sweeps and Monte Carlo in parallel (concurrency from `.env`), with a bigger embedding model. Mac defaults stay light.
+- **Compose services:** `web`, `api`, `worker` (queue), `db` (Postgres + pgvector), `cloudflared`.
+- **State** lives only in `./data/` plus the Postgres volume. No absolute Mac paths. Secrets come from `.env`, with a committed `.env.example`. Images build for arm64 and amd64.
+- **Auth:** the app's password login is always on. Cloudflare Access with an email allow-list is an optional second layer.
+- **Ops scripts (Phase 7):** `scripts/backup.sh`, `restore.sh`, `smoke-test.sh`, plus `docs/MIGRATION.md`.
+- **Outbound only:** `api.anthropic.com` and Cloudflare. Everything else works offline.
+
 ## Commands
 ```sh
 python3 scripts/phase0/inventory.py                      # writes data/phase0/inventory.json
