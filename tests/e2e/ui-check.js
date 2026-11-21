@@ -20,6 +20,11 @@ async page => {
   await page.waitForTimeout(1500);
   out.pcbStatus = await page.locator('[aria-live="polite"]').first().innerText();
   await page.screenshot({ path: '/tmp/pcbr-ui-pcb.png' });
+  await page.goto('http://127.0.0.1:8080/view?finding=KO-16');
+  await page.waitForFunction(() => /rings mark 16 locations/.test(document.body.innerText), null, { timeout: 150000 });
+  out.ko16 = await page.locator('[aria-live="polite"]').first().innerText();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: '/tmp/pcbr-ui-ko16.png' });
   await page.fill('#search', 'U10');
   await page.waitForSelector('text=TPS62933');
   out.search = await page.getByRole('button', { name: /U10/ }).first().innerText();

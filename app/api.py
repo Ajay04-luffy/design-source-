@@ -193,16 +193,21 @@ def search(q: str, u=Depends(user), s=Depends(db)):
 
 
 @app.get("/api/locate")
-def locate(refs: str = "", nets: str = "", u=Depends(user), s=Depends(db)):
-    """Where to show things in the viewer: each ref's schematic sheet, and board pad positions for the nets."""
+def locate(refs: str = "", nets: str = "", finding: str = "", u=Depends(user), s=Depends(db)):
+    """Where to show things in the viewer: each ref's schematic sheet, board pad positions for the nets,
+    and a finding's own board locations (e.g. KO-16's vias)."""
     v = services.active_version(s)
     rl = [r for r in refs.split(",") if r][:40]
     nl = [n for n in nets.split(",") if n][:10]
+    f = s.get(Finding, finding) if finding else None
+    if f and not f.locations and not rl and not nl:  # a bare finding link: show the finding's own parts and nets
+        rl, nl = (f.refs or [])[:40], (f.nets or [])[:10]
     comps = s.scalars(select(Component).where(Component.version_id == v.id, Component.ref.in_(rl))).all()
     pads = s.execute(select(Pin.net, Pin.ref, Pin.pin, Pin.x, Pin.y).where(
         Pin.version_id == v.id, Pin.net.in_(nl), Pin.x.is_not(None))).all()
     return {"refs": [{"ref": c.ref, "sheet": f"{c.sheet}.kicad_sch" if c.sheet else None, "pcb": c.pcb} for c in comps],
-            "pads": [{"net": n, "ref": r, "pin": p, "x": x, "y": y} for n, r, p, x, y in pads[:2000]]}
+            "pads": [{"net": n, "ref": r, "pin": p, "x": x, "y": y} for n, r, p, x, y in pads[:2000]],
+            "points": (f.locations or []) if f else []}
 
 
 @app.get("/api/sheets")
@@ -251,7 +256,8 @@ def feed(lookups: bool = False, limit: int = 100, u=Depends(user), s=Depends(db)
                       "target": f"finding:{f.id}", "id": f.id, "verdict": f.verdict, "severity": f.severity,
                       "status": f.status, "check_id": f.check_id, "title": f.title, "note": f.note, "source": f.source,
                       "evidence": [e.model_dump(exclude_none=True) for e in services.finding_evidence(s, f)],
-                      "refs": f.refs, "nets": f.nets, "user": None, "at": f.created_at})
+                      "refs": f.refs, "nets": [] if f.locations else f.nets, "locations": len(f.locations or []),
+                      "user": None, "at": f.created_at})
     # one item per check (its latest result) and per tool (its latest finished run): re-runs update, never duplicate
     latest_cr, n_cr = {}, {}
     for r in s.scalars(select(CheckResult).order_by(CheckResult.at.desc())):

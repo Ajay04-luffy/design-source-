@@ -121,3 +121,29 @@
   refs: [U7, U8, U9, U13]
   evidence:
     - {label: TOOL-VERIFIED, tool: drc, excerpt: "DRC (all checks on): footprint_type_mismatch on U7, U8, U9, U13"}
+- id: KO-16
+  scope: board
+  title: "23 track ends off-centre on 16 vias of high-current nets: motor bridge outputs M1_OA1-M10_OA1 (14 vias), VMOT_GATE (1 via) and VMOT_P (1 via)"
+  severity: medium
+  verdict: NEEDS-REVIEW
+  nets: [M1_OA1, M2_OA1, M3_OA1, M4_OA1, M5_OA1, M6_OA1, M7_OA1, M8_OA1, M9_OA1, M10_OA1, VMOT_GATE, VMOT_P]
+  note: "KiCad reports these as warnings (track endpoint not centred on via); check each joint carries the bridge current. AI reasoning: the motor-output vias sit at the same spot in every channel (32 mm pitch), so one repeated routing pattern is the likely cause and one fix may cover all ten."
+  evidence:
+    - {label: TOOL-VERIFIED, tool: drc, run_id: drc-20261121-230808-4c0b, excerpt: "track_not_centered_on_via on HighCurrent nets: 23 reports at 16 vias (M1_OA1-M10_OA1: 14 vias, VMOT_GATE: 1, VMOT_P: 1)"}
+  locations:
+    - {x: 20.6, y: 203.45, net: M1_OA1, label: 'M1_OA1 via: 2 off-centre track ends (F.Cu)'}
+    - {x: 52.6, y: 203.45, net: M2_OA1, label: 'M2_OA1 via: 2 off-centre track ends (F.Cu)'}
+    - {x: 84.6, y: 203.45, net: M3_OA1, label: 'M3_OA1 via: 2 off-centre track ends (F.Cu)'}
+    - {x: 116.6, y: 201.45, net: M4_OA1, label: 'M4_OA1 via: 1 off-centre track end (F.Cu)'}
+    - {x: 116.6, y: 203.45, net: M4_OA1, label: 'M4_OA1 via: 1 off-centre track end (F.Cu)'}
+    - {x: 148.6, y: 201.45, net: M5_OA1, label: 'M5_OA1 via: 1 off-centre track end (F.Cu)'}
+    - {x: 148.6, y: 203.45, net: M5_OA1, label: 'M5_OA1 via: 1 off-centre track end (F.Cu)'}
+    - {x: 180.6, y: 201.45, net: M6_OA1, label: 'M6_OA1 via: 1 off-centre track end (F.Cu)'}
+    - {x: 180.6, y: 203.45, net: M6_OA1, label: 'M6_OA1 via: 1 off-centre track end (F.Cu)'}
+    - {x: 212.6, y: 203.45, net: M7_OA1, label: 'M7_OA1 via: 2 off-centre track ends (F.Cu)'}
+    - {x: 244.6, y: 201.45, net: M8_OA1, label: 'M8_OA1 via: 1 off-centre track end (F.Cu)'}
+    - {x: 244.6, y: 203.45, net: M8_OA1, label: 'M8_OA1 via: 1 off-centre track end (F.Cu)'}
+    - {x: 276.6, y: 203.45, net: M9_OA1, label: 'M9_OA1 via: 2 off-centre track ends (F.Cu)'}
+    - {x: 308.6, y: 203.45, net: M10_OA1, label: 'M10_OA1 via: 2 off-centre track ends (F.Cu)'}
+    - {x: 39.375, y: 130.23, net: VMOT_GATE, label: 'VMOT_GATE via: 2 off-centre track ends (In2.Cu)'}
+    - {x: 59.43, y: 120.664, net: VMOT_P, label: 'VMOT_P via: 1 off-centre track end (In3.Cu)'}

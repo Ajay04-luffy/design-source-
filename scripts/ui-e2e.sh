@@ -23,6 +23,7 @@ checks = {
   "schematic jumps to J57 on cm5.kicad_sch": "J57 on cm5.kicad_sch" in r["schStatus"],
   "board selects J57 and rings 13 CM5_3V3 pads": "J57 selected" in r["pcbStatus"] and "13 net pads" in r["pcbStatus"],
   "search finds U10": r["search"].startswith("U10 TPS62933"),
+  "KO-16 link opens the board with 16 via rings": "rings mark 16 locations" in r["ko16"],
 }
 for k, ok in checks.items():
     print("PASS " if ok else "FAIL ", k)

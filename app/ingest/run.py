@@ -124,7 +124,7 @@ def ingest(src=DESIGN_SOURCE, with_docs=False):
                 s.merge(Finding(id=k["id"], version_id=vid, source="preloaded", check_id=k.get("check_id"), title=k["title"],
                                 severity=k["severity"], verdict=k["verdict"], status=old.status if old else "OPEN",
                                 evidence=k.get("evidence", []), refs=k.get("refs", []), nets=k.get("nets", []),
-                                scope=k.get("scope", "parts"), note=k.get("note")))
+                                scope=k.get("scope", "parts"), locations=k.get("locations", []), note=k.get("note")))
 
         g = kg.build(comps, pins, nets, blocks)
         kg.persist(s, vid, g)

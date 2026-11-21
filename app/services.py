@@ -35,11 +35,17 @@ def tool_ev(s, kind, excerpt):
 
 
 def finding_evidence(s, f):
-    """Seeded evidence -> Evidence; tool items get the latest finished run of that tool, or are dropped."""
+    """Seeded evidence -> Evidence. Tool items pinned to a run_id keep it if that run exists and finished;
+    unpinned ones get the latest finished run of that tool. Otherwise the item is dropped, never shown as verified."""
     out = []
     for e in f.evidence or []:
         if e["label"] == "TOOL-VERIFIED":
-            ev = tool_ev(s, e["tool"], e.get("excerpt", ""))
+            if e.get("run_id"):
+                r = s.get(ToolRun, e["run_id"])
+                ev = (Evidence(label="TOOL-VERIFIED", tool=e["tool"], run_id=r.id, excerpt=cap(e.get("excerpt")))
+                      if r and r.status == "done" else None)
+            else:
+                ev = tool_ev(s, e["tool"], e.get("excerpt", ""))
             if ev:
                 out.append(ev)
         else:
@@ -48,8 +54,13 @@ def finding_evidence(s, f):
     return out
 
 
+def finding_view_url(f):
+    # short link: the viewer resolves the finding's own parts, nets or board locations (/api/locate?finding=)
+    return view_url(finding=f.id)
+
+
 def finding_row(s, f):
-    return {"id": f.id, "verdict": f.verdict, "severity": f.severity, "status": f.status, "check_id": f.check_id,
+    return {"id": f.id, "view_url": finding_view_url(f), "locations": f.locations or [], "verdict": f.verdict, "severity": f.severity, "status": f.status, "check_id": f.check_id,
             "title": f.title, "short_title": short_title(f.title), "note": f.note, "evidence": [e.model_dump(exclude_none=True) for e in finding_evidence(s, f)]}
 
 
@@ -102,7 +113,8 @@ def run_view(r):
     def variant(v):
         return {g: {"total": x["total"], "needs_attention": x["needs_attention"], "benign": x["benign"],
                     "by_type": [{"type": t, "count": (f"≥{d['count']}" if d["capped"] else d["count"]),
-                                 "attention": d["attention"], "benign": d["benign"], "why": d["reason"]}
+                                 "attention": d["attention"], "benign": d["benign"],
+                                 **({"why": d["reason"]} if d["attention"] else {})}  # benign reasons: in the run/feed
                                 for t, d in sorted(x["by_type"].items(), key=lambda kv: -kv[1]["attention"])]}
                 for g, x in v.items() if isinstance(x, dict) and "by_type" in x}
     sm = r.summary
@@ -149,10 +161,18 @@ def design_overview(s):
                       erc and tool_ev(s, "erc", run_line("erc", erc)),
                       drc and tool_ev(s, "drc", run_line("drc", drc))) if e]
 
-    def row(f):
+    def row(f, note=False):
         fe = finding_evidence(s, f)
-        return {"id": f.id, "verdict": f.verdict, "severity": f.severity, "check_id": f.check_id, "scope": f.scope,
-                "short_title": short_title(f.title), "evidence": ev_line(fe[0]) if fe else "none (no tool run or citation yet)"}
+        line = ev_line(fe[0]) if fe else "none (no tool run or citation yet)"
+        if note:  # ingest notes are all INFO: id, title and source are enough
+            return {"id": f.id, "short_title": short_title(f.title), "evidence": line}
+        r = {"id": f.id, "verdict": f.verdict, "severity": f.severity, "short_title": short_title(f.title),
+             "evidence": line, "view_url": finding_view_url(f)}
+        if f.check_id:
+            r["check_id"] = f.check_id
+        if f.scope != "parts":
+            r["scope"] = f.scope
+        return r
     data = {
         "board": {"title": b["title"], "status": b["status"], "size_mm": b["outline_mm"], "copper_layers": len(b["layers"]),
                   "thickness_mm": b["thickness_mm"], "has_stackup": b["has_stackup"], "open_links": len(b["open_links"])},
@@ -160,7 +180,7 @@ def design_overview(s):
         "blocks": [{"key": x.key, "title": x.title, "parts": len(x.refs), "checks": len(x.check_ids)} for x in blocks],
         "checks_by_status": status,
         "open_findings": [row(f) for f in findings],
-        "notes": [row(f) for f in notes],
+        "notes": [row(f, note=True) for f in notes],
         "erc": run_view(erc), "drc": run_view(drc),
     }
     extra = ["ERC/DRC: lead with needs_attention; 'benign' items are classified per the Phase 0 review "

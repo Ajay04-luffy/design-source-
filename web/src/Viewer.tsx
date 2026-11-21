@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { boardViewer, Mark, selectOnBoard, selectOnSchematic, startOverlay } from "./kicanvas";
 
-export type Highlight = { refs: string[]; nets: string[]; seq: number };
+export type Highlight = { refs: string[]; nets: string[]; finding?: string | null; seq: number };
 
 type Located = {
   refs: { ref: string; sheet: string | null; pcb: { x: number; y: number } | null }[];
   pads: { net: string; ref: string; pin: string; x: number; y: number }[];
+  points: { x: number; y: number; net?: string; label?: string }[];
 };
 
 export default function Viewer({ highlight }: { highlight: Highlight }) {
@@ -26,9 +27,14 @@ export default function Viewer({ highlight }: { highlight: Highlight }) {
 
   // resolve where the highlighted parts/nets are
   useEffect(() => {
-    if (!highlight.refs.length && !highlight.nets.length) return setLoc(null);
-    const q = new URLSearchParams({ refs: highlight.refs.join(","), nets: highlight.nets.join(",") });
-    api<Located>(`/api/locate?${q}`).then(setLoc).catch(() => setLoc(null));
+    if (!highlight.refs.length && !highlight.nets.length && !highlight.finding) return setLoc(null);
+    const q = new URLSearchParams({ refs: highlight.refs.join(","), nets: highlight.nets.join(","), finding: highlight.finding ?? "" });
+    api<Located>(`/api/locate?${q}`)
+      .then((l) => {
+        setLoc(l);
+        if (l.points.length && !l.refs.length) setTab("pcb"); // board locations only exist on the PCB
+      })
+      .catch(() => setLoc(null));
   }, [highlight]);
 
   useEffect(() => {
@@ -36,6 +42,7 @@ export default function Viewer({ highlight }: { highlight: Highlight }) {
       ? [
           ...loc.pads.map((p) => ({ x: p.x, y: p.y, kind: "pad" as const })),
           ...loc.refs.filter((r) => r.pcb).map((r) => ({ x: r.pcb!.x, y: r.pcb!.y, kind: "part" as const })),
+          ...loc.points.map((p) => ({ x: p.x, y: p.y, kind: "point" as const, label: p.label })),
         ]
       : [];
   }, [loc]);
@@ -57,7 +64,12 @@ export default function Viewer({ highlight }: { highlight: Highlight }) {
     if (!pcbRef.current || !overlayRef.current) return;
     const stop = startOverlay(pcbRef.current, overlayRef.current, () => marks.current);
     let cancelled = false;
-    if (loc?.refs.length) {
+    if (loc && !loc.refs.length && loc.points.length) {
+      setStatus("loading board…");
+      boardViewer(pcbRef.current).then((v) => {
+        if (!cancelled && v) setStatus(`rings mark ${loc.points.length} locations`);  // only once the board is drawn
+      });
+    } else if (loc?.refs.length) {
       setStatus("loading board…");
       boardViewer(pcbRef.current).then(async (v) => {
         if (cancelled || !v) return;
@@ -87,8 +99,10 @@ export default function Viewer({ highlight }: { highlight: Highlight }) {
         ))}
         <span className="truncate font-mono text-xs text-zinc-500">{label}</span>
         <span className="ml-auto truncate text-xs text-zinc-500" aria-live="polite">
-          {highlight.refs.length || highlight.nets.length
-            ? `${[...highlight.refs.slice(0, 6), ...highlight.nets.slice(0, 3)].join(", ")}${highlight.refs.length > 6 ? "…" : ""} · ${status}`
+          {loc && (loc.refs.length || loc.pads.length || loc.points.length)
+            ? [highlight.finding, [...loc.refs.slice(0, 6).map((r) => r.ref), ...highlight.nets.slice(0, 3)].join(", ") + (loc.refs.length > 6 ? "…" : ""), status]
+                .filter(Boolean)
+                .join(" · ")
             : status}
         </span>
       </div>

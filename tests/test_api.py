@@ -55,6 +55,15 @@ def test_blocks_and_overview(client):
     assert client.get("/api/overview").json()["data"]["counts"]["parts"] == 1179
 
 
+def test_locate_finding_links(client):
+    login(client)
+    loc = client.get("/api/locate", params={"finding": "KO-16"}).json()
+    assert len(loc["points"]) == 16 and loc["refs"] == [] and loc["pads"] == []
+    loc = client.get("/api/locate", params={"finding": "KO-03"}).json()  # bare link: the finding's own parts and nets
+    assert {r["ref"] for r in loc["refs"]} >= {"J57", "F16"} and any(p["net"] == "CM5_3V3" for p in loc["pads"])
+    assert client.get("/api/locate", params={"refs": "U10", "finding": "KO-03"}).json()["refs"][0]["ref"] == "U10"
+
+
 def test_unknown_route_is_404_once_logged_in(client):
     login(client)
     assert client.get("/api/design").status_code == 404

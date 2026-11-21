@@ -1,5 +1,7 @@
 # PCB Review Assistant
 
+**Status (22 Nov 2026): Phase 1 complete and live at https://review.zdime.in. Next: Phase 2** (rule engine for the 111 checks, PDF reports, mutation tests).
+
 A web app plus a remote MCP server that help a professor review the rev A 3D-printer mainboard (in `design-source/`). The professor chats in his own Claude app, which calls our tools through a custom connector. The full spec is in `pcb-review-assistant-prompt.md`.
 
 ## Core rule
@@ -113,6 +115,7 @@ Code under `app/`, `tests/` and `docs/` is bind-mounted, so restart a service to
   - An `/api/*` gate returns 401 without a session for every path except login, logout and health.
 - **ERC/DRC classification** (`kicad_runs.classify`): every item is benign or needs attention (unknown types are never benign). Each job runs both the project-settings and the all-checks variant. `services.run_verdict`: FAIL only for error-severity attention items.
 - **Test users use the `test-` prefix** (`auth.TEST_PREFIX`). The feed hides them, plus the in-process `local` user. pytest uses the separate database `pcb_test`.
+- **Findings can carry `locations`** (board points, shown as red rings) and seed evidence with a pinned `run_id` (dropped if that run is missing). Links are `/view?finding=<id>`, resolved by `/api/locate`.
 - **Findings have `scope`** (`parts` or `board`). Board-level ones (KO-01, KO-11, KO-12) are excluded from block pills and shown once in the top bar.
 - **PDF extraction:** pypdf, then `pdftotext -layout` for pages with 3 or more glued tokens of 20+ letters (`docs.glued`).
 - **Feed:** findings, check results and ERC/DRC runs, newest first. Audit lookups appear only with "Show lookups". Reviews target `finding:<id>`, `check_result:<id>` or `tool_run:<id>`.

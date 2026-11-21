@@ -85,7 +85,7 @@ export function selectOnBoard(v: any, ref: string): Promise<boolean> {
   return selectSticky(() => v, ref);
 }
 
-export type Mark = { x: number; y: number; kind: "pad" | "part"; label?: string };
+export type Mark = { x: number; y: number; kind: "pad" | "part" | "point"; label?: string };
 
 /** Draws rings at board coordinates over the board canvas, following pan and zoom. Returns a stop function. */
 export function startOverlay(embed: Element, overlay: HTMLCanvasElement, marks: () => Mark[]): () => void {
@@ -111,9 +111,9 @@ export function startOverlay(embed: Element, overlay: HTMLCanvasElement, marks: 
       const y = p.y + c.top - host.top;
       if (x < -20 || y < -20 || x > overlay.width + 20 || y > overlay.height + 20) continue;
       ctx.beginPath();
-      ctx.lineWidth = m.kind === "part" ? 3 : 2;
-      ctx.strokeStyle = m.kind === "part" ? "#f59e0b" : "#22d3ee";
-      ctx.arc(x, y, m.kind === "part" ? 14 : 7, 0, Math.PI * 2);
+      ctx.lineWidth = m.kind === "pad" ? 2 : 3;
+      ctx.strokeStyle = m.kind === "part" ? "#f59e0b" : m.kind === "point" ? "#ef4444" : "#22d3ee";
+      ctx.arc(x, y, m.kind === "pad" ? 7 : m.kind === "point" ? 11 : 14, 0, Math.PI * 2);
       ctx.stroke();
     }
   };

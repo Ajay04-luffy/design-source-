@@ -127,8 +127,8 @@ def test_overview_erc_drc_breakdown(tools_db):  # 2
 def test_overview_findings_evidence_and_split(tools_db):  # 3
     env = call("design_overview")
     d = env.data
-    assert len(d["open_findings"]) == 15 and len(d["notes"]) == 4
-    assert "15 open findings + 4 notes" in env.summary
+    assert len(d["open_findings"]) == 16 and len(d["notes"]) == 4
+    assert "16 open findings + 4 notes" in env.summary
     ev = {f["id"]: f["evidence"] for f in d["open_findings"]}
     assert ev["KO-03"] == "DATASHEET-CITED hw/ref/cm5-datasheet.pdf p. 20 (exact match)"
     assert ev["KO-01"] == "TOOL-VERIFIED drc drc-test"
@@ -156,6 +156,28 @@ def test_instructions_require_labels_and_ai_reasoning_prefix(tools_db):  # 5
     env = call("get_component", {"refdes": "U10"})
     for text in (INSTRUCTIONS, env.explain_to_user):
         assert "evidence label next to each claim" in text and "AI reasoning:" in text
+
+
+def test_ko16_pinned_run_locations_and_link(tools_db, db):
+    from datetime import timedelta
+    from app.core.db import session
+    from app.core.models import Finding
+    f = db.get(Finding, "KO-16")
+    assert f.scope == "board" and f.severity == "medium" and f.verdict == "NEEDS-REVIEW"
+    assert len(f.locations) == 16 and {p["net"] for p in f.locations} >= {"VMOT_P", "VMOT_GATE", "M1_OA1", "M10_OA1"}
+    assert "16 vias" in f.title and "VMOT_P (1 via)" in f.title
+    assert services.finding_evidence(db, f) == []  # pinned run absent in this database: never shown as verified
+    with session() as s:
+        add_fake_run(s, "drc", "drc-20261121-230808-4c0b", tools_db[0], datetime.now(timezone.utc) - timedelta(days=1))
+    db.expire_all()
+    ev = services.finding_evidence(db, db.get(Finding, "KO-16"))
+    assert [e.run_id for e in ev] == ["drc-20261121-230808-4c0b"]  # pinned, although drc-test is newer
+    row = next(r for r in call("design_overview").data["open_findings"] if r["id"] == "KO-16")
+    assert row["view_url"].endswith("/view?finding=KO-16") and row["scope"] == "board"
+    net = call("get_net", {"name": "VMOT_P"}).data
+    assert next(x for x in net["findings"] if x["id"] == "KO-16")["locations"]
+    with session() as s:
+        s.execute(delete(ToolRun).where(ToolRun.id == "drc-20261121-230808-4c0b"))
 
 
 def test_overview_uses_latest_run(tools_db):  # 6

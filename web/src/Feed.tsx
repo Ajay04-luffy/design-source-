@@ -92,7 +92,7 @@ function Card({ i, active, onSelect, reload }: { i: FeedItem; active: boolean; o
       setErr(e.message);
     }
   };
-  const canShow = i.refs.length > 0 || i.nets.length > 0;
+  const canShow = i.refs.length > 0 || i.nets.length > 0 || (i.locations ?? 0) > 0;
   return (
     <article
       className={`rounded-lg border p-3 text-sm ${active ? "border-sky-400 ring-1 ring-sky-300 dark:border-sky-600" : "border-zinc-200 dark:border-zinc-800"}`}

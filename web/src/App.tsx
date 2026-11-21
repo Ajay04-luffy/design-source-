@@ -92,7 +92,7 @@ function Main({ me, onLogout }: { me: string; onLogout: () => void }) {
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [lookups, setLookups] = useState(false);
   const [blocks, setBlocks] = useState<Block[]>([]);
-  const [hl, setHl] = useState<Highlight>({ refs: init.refs, nets: init.nets, seq: 0 });
+  const [hl, setHl] = useState<Highlight>({ refs: init.refs, nets: init.nets, finding: init.finding, seq: 0 });
   const [selected, setSelected] = useState<string | null>(init.finding ? `finding:${init.finding}` : null);
   const [check, setCheck] = useState<string | null>(init.check);
   const [err, setErr] = useState("");
@@ -111,11 +111,13 @@ function Main({ me, onLogout }: { me: string; onLogout: () => void }) {
   }, [loadFeed]);
 
   const show = (refs: string[], nets: string[], target: string | null = null) => {
-    setHl((h) => ({ refs, nets, seq: h.seq + 1 }));
+    const finding = target?.startsWith("finding:") ? target.slice(8) : null;
+    setHl((h) => ({ refs, nets, finding, seq: h.seq + 1 }));
     setSelected(target);
     const q = new URLSearchParams();
     if (refs.length) q.set("refs", refs.join(","));
     if (nets.length) q.set("nets", nets.join(","));
+    if (finding) q.set("finding", finding);
     history.replaceState(null, "", `/view?${q}`);
   };
 

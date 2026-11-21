@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-11-22: Phase 1 complete
+- **Phase 1 is complete and live** at https://review.zdime.in:
+  - ingest, knowledge graph, document search
+  - MCP connector with 8 read-only tools, tested from the owner's own Claude
+  - web UI with login, findings feed and KiCanvas viewer
+  - Cloudflare tunnel
+- **KO-16** (medium, board-level), evidence pinned to run `drc-20261121-230808-4c0b`:
+  - 23 track ends off-centre on 16 vias of high-current nets: motor outputs M1_OA1…M10_OA1 (14 vias), VMOT_GATE (1), VMOT_P (1)
+  - stores the 16 via locations; its link `/view?finding=KO-16` opens the board with a red ring on each via
+  - Correction to the request: only 1 of the 23 reports is on VMOT_P.
+- **Findings** can carry board `locations` and evidence pinned to a specific run (dropped if that run is missing).
+- **Finding links are short** (`/view?finding=<id>`); the viewer resolves the finding's parts, nets or locations.
+- **The overview stays under 12 kB untrimmed:** notes are compacted, and reasons are shown only for attention types.
+- 90 tests; UI e2e 6/6.
+
 ## 2026-11-22: Review fixes before professor access
 - **design_overview:**
   - `view_url` is now the main screen.

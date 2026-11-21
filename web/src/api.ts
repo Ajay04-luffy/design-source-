@@ -40,6 +40,7 @@ export type FeedItem = {
   at: string;
   reviews: { user: string; action: string; comment?: string; at: string }[];
   runs?: number;
+  locations?: number;
   detail?: RunView | null;
 };
 

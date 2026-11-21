@@ -45,4 +45,5 @@ UPGRADES = [
     "ALTER TABLE pin ADD COLUMN IF NOT EXISTS y double precision",
     "DROP TABLE IF EXISTS review_action",
     "ALTER TABLE finding ADD COLUMN IF NOT EXISTS scope varchar(8) DEFAULT 'parts'",
+    "ALTER TABLE finding ADD COLUMN IF NOT EXISTS locations json DEFAULT '[]'",
 ]
