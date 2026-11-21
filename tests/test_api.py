@@ -13,7 +13,7 @@ def client(ingested):
     from app.core.db import session
     with session() as s:
         auth.set_password(s, "prof", "a long enough password")
-    with TestClient(app) as c:
+    with TestClient(app, base_url="https://testserver") as c:  # the session cookie is HTTPS-only in production
         yield c
 
 
