@@ -1,0 +1,14 @@
+# Copy to data/cloudflared/config.yml and set the tunnel ID (from `cloudflared tunnel create pcb-review`).
+# The credentials JSON sits next to it in data/cloudflared/ (gitignored, secret).
+tunnel: <TUNNEL_ID>
+credentials-file: /etc/cloudflared/<TUNNEL_ID>.json
+no-autoupdate: true
+ingress:
+  # MCP Streamable HTTP endpoint (bearer tokens; must NOT be behind Cloudflare Access)
+  - hostname: review.zdime.in
+    path: ^/mcp(/.)?$
+    service: http://mcp:8000
+  # web UI + /api (session login)
+  - hostname: review.zdime.in
+    service: http://web:80
+  - service: http_status:404

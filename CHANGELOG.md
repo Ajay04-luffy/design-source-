@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-22: Phase 1 step 9: Cloudflare tunnel live
+- Named tunnel `pcb-review`, plus one CNAME, `review.zdime.in`. Ingress: `^/mcp(/.)?$` → mcp, the rest → web. `cert.pem` was deleted after routing; the tunnel runs on its credentials file.
+- Verified publicly:
+  - without a session, `/api/design`, `/api/parts/U10` and the design files return 401
+  - `/health` and the login page are public
+  - `/mcp` is 401 without a token
+  - all 11 MCP Inspector checks pass through the tunnel (throwaway token, revoked)
+- nginx re-resolves service names (fixes a 502 after recreating api). Every `/api/*` path needs a session, even unknown ones.
+- The session cookie is HTTPS-only. Chromium logins at 127.0.0.1/localhost still work (Safari untested).
+
 ## 2026-11-22: Phase 1 (steps 2-8)
 - **Docker Compose stack** (web, api, mcp, worker, db with pgvector), all on 127.0.0.1. One app image (KiCad 10 PPA + ngspice + Python 3.12 + the embedding model baked in).
 - **Ingest:**

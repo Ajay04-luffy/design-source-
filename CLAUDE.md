@@ -107,4 +107,8 @@ Code under `app/`, `tests/` and `docs/` is bind-mounted, so restart a service to
 - **KiCanvas:**
   - It doesn't parse KiCad 10 pad nets, so board net highlighting is our own canvas overlay from `pin.x/y`, through `camera.world_to_screen`.
   - Selection must happen after the viewer's `loaded` barrier opens, and is confirmed and retried (`selectSticky`). Schematic sheet switches are re-applied until they stick.
+- **The tunnel is live** (see `docs/DEPLOYMENT.md`):
+  - nginx resolves `api` and `mcp` per request (Docker's internal DNS), so recreating a container doesn't leave a stale address (that caused a 502).
+  - nginx proxies exactly `/mcp`.
+  - An `/api/*` gate returns 401 without a session for every path except login, logout and health.
 - **Feed:** findings, check results and ERC/DRC runs, newest first. Audit lookups appear only with "Show lookups". Reviews target `finding:<id>`, `check_result:<id>` or `tool_run:<id>`.

@@ -53,6 +53,8 @@ services:
     image: cloudflare/cloudflared:2026.9.3
     profiles: [tunnel]
     command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    # the credentials file in ./data/cloudflared is mode 600 and owned by the host user
+    user: "${CF_UID:-65532}:${CF_GID:-65532}"
     volumes: [./data/cloudflared:/etc/cloudflared:ro]
     depends_on: [web, mcp]
     restart: unless-stopped
