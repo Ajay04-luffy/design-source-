@@ -22,13 +22,41 @@ Never guess part values, pins or nets.
 - **Licensed content** (datasheets, the CM5 PDF) is only ever returned as short cited excerpts.
 - **Image questions:** the user's Claude reads the image itself and then calls `match_image_labels` (Phase 6).
 
-## Layout (Phase 0)
-- `design-source/` holds the design inputs. It is read-only, so don't reorganise it. The schematic is in `hw/mainboard/` and the board in `hw/v2/`.
-- `scripts/phase0/inventory.py` cross-validates the sources (md5, refs, pins, nets, PCB pads, datasheets, sourcing) and asserts the known counts.
-- `scripts/phase0/blockmap.py` derives the block map from the reference circuits plus the nets.
-- `docs-generated/` holds the Phase 0 outputs: design-overview, spice-models-needed and data-schemas.
-- `docker/phase0-archtest/` is a throwaway arm64/amd64 probe for kicad-cli and ngspice.
-- `data/` (gitignored) holds all runtime state. The Phase 0 runs are in `data/phase0/`.
+## Layout
+- **`design-source/`:** the design inputs, read-only (don't reorganise). Schematic in `hw/mainboard/`, board in `hw/v2/`. Ingest copies it to `data/design/<version>/`.
+- **`app/`:** Python 3.12. The image (`docker/app.Dockerfile`) is shared by api, mcp and worker.
+  - `core/`:
+    - `db.py`: engine, `init_db()` = create_all + the idempotent `UPGRADES` list
+    - `models.py`: tables
+    - `graph.py`: networkx graph and `trace`
+    - `rag.py`: BM25 + bge-small, RRF, refdes boost
+    - `evidence.py`: the Envelope and its rules, `explain()`, `fit()`
+  - `ingest/`:
+    - `kicad.py`: s-expr parser
+    - `validate.py`: cross-checks become findings
+    - `blocks.py`
+    - `docs.py`: PDF chunks with page numbers, INDEX metadata, image-only detection, reference-JSON chunks
+    - `run.py`: `python -m app.ingest.run [--docs]`
+  - `services.py`: the 8 read-only queries; each returns an Envelope. MCP and REST both use them.
+  - `mcp_server.py`: MCPServer tools, `audited` wrapper (DB session + audit_log), `BearerAuth` middleware
+  - `api.py`: FastAPI for the web UI (session login, feed, review, search, locate, files, runs)
+  - `auth.py`: tokens, argon2 passwords, per-IP failure rate limit
+  - `kicad_runs.py`: ERC/DRC with every check on, in a temporary side-by-side copy
+  - `worker.py`: Postgres queue
+  - `cli.py`: tokens, users, audit
+  - `seed/known_findings.yaml`: KO-01…KO-15
+- **`web/`:** Vite + React + Tailwind, served by nginx, which proxies `/api` and `/mcp`.
+  - `src/kicanvas.ts` drives KiCanvas internals.
+  - `public/kicanvas/` is the vendored build; see its `README.txt`.
+- **`tests/`:** pytest runs in the api container against the database `pcb_test`.
+  - `rag_eval.yaml` / `rag_eval.py`: 30 core questions + 5 owner questions
+  - `e2e/ui-check.js`: browser check
+- **`scripts/`:**
+  - `phase0/`: frozen Phase 0 evidence scripts
+  - `mcp-inspector-test.sh`
+  - `ui-e2e.sh`
+- **`docs/`:** `DEPLOYMENT.md`, `CONNECTOR-SETUP.md`. **`docs-generated/`:** Phase 0 outputs.
+- **`data/`** (gitignored): design copies, `runs/<run_id>/` raw ERC/DRC JSON, cloudflared credentials (step 9).
 
 ## Deployment (see the prompt's "Deployment & migration" section and `docs/DEPLOYMENT.md`)
 - **Domain `zdime.in`, tunnel hostname `review.zdime.in`.** Named Cloudflare Tunnel; Cloudflare handles HTTPS. Touch only the `review` record, and never touch zdime.com.
@@ -42,13 +70,17 @@ Never guess part values, pins or nets.
 
 ## Commands
 ```sh
-python3 scripts/phase0/inventory.py                      # writes data/phase0/inventory.json
-python3 scripts/phase0/blockmap.py > data/phase0/blockmap.md
-kicad-cli sch erc --format json --severity-all -o data/phase0/erc.json design-source/hw/mainboard/mainboard.kicad_sch
-# parity needs the schematic beside the board: copy hw/mainboard/* + hw/v2/mainboard.* into one temp dir
-kicad-cli pcb drc --format json --severity-all --schematic-parity -o data/phase0/drc_parity.json <tmp>/mainboard.kicad_pcb
-docker buildx build --platform linux/arm64,linux/amd64 docker/phase0-archtest
+cp .env.example .env            # then fill the secrets (openssl rand -hex 32)
+docker compose up -d --build    # web on http://127.0.0.1:8080 (everything binds to localhost)
+docker compose exec api python -m app.ingest.run --docs     # ingest design + index documents (~7 min for docs)
+docker compose exec api python -m app.cli user create <name>      # web login
+docker compose exec api python -m app.cli token create <name>     # MCP connector token (shown once)
+docker compose exec api python -m pytest -q tests                 # ~2.5 min; uses database pcb_test
+docker compose exec api python -m tests.rag_eval                  # retrieval eval on the live index
+scripts/mcp-inspector-test.sh   # MCP end to end with the official Inspector (throwaway token)
+scripts/ui-e2e.sh               # browser check of the UI (needs playwright-cli; throwaway user)
 ```
+Code under `app/`, `tests/` and `docs/` is bind-mounted, so restart a service to pick up changes. The web image must be rebuilt (`docker compose up -d --build web`).
 
 ## Decisions
 - **Base image: `ubuntu:24.04` + `ppa:kicad/kicad-10.0-releases` + the `kicad` package.** There is no separate kicad-cli package. The official `kicad/kicad:10.x` image is amd64 only. Verified on arm64 and amd64: ERC, DRC and SPICE results match the Mac.
@@ -59,4 +91,20 @@ docker buildx build --platform linux/arm64,linux/amd64 docker/phase0-archtest
 - **The board path recorded in `schematic-reference.json` (`hw/v2/fallback/best16.*`) maps to `hw/v2/mainboard.*`.** The md5s are identical.
 - **Public hostname: `review.zdime.in`.** It uses a named Cloudflare Tunnel on the domain `zdime.in`, which is active on Cloudflare's free plan (registered at Wix). Only the `review` record may be touched; leave other zdime.in records alone, and never touch zdime.com. The tunnel is brought forward to the end of Phase 1, routing `/mcp` and the web UI, so the owner can test the connector. Ask the owner before any Cloudflare change. See `docs/DEPLOYMENT.md`.
 - **UI layout** is specified in the prompt's "UI layout" section: the main review screen (**findings feed on the left, no built-in chat**, with Run check, search and a "Show lookups" toggle; KiCanvas top right; blocks and checks bottom right) and the simulation screen. Build to it.
-- **Licensed files** (`hw/ref/*` and the datasheets) are never served raw. Only cited excerpts are shown, behind login.
+- **Licensed files** (`hw/ref/*` and the datasheets) are never served raw. Only cited excerpts are shown, behind login. `/api/files` serves only `.kicad_sch` and the board, to logged-in users.
+
+### Phase 1 decisions
+- **MCP SDK 2.x:** `MCPServer` (FastMCP was renamed). Raise `ToolError` so Claude sees the message. Tool wrappers hide `s` and `user` through `__signature__`. The `trace_path` argument `from` is mapped to `from_`.
+- **Our own `BearerAuth` ASGI middleware, not the SDK's OAuth auth.** The SDK's auth advertises OAuth metadata that would send the connector down an OAuth path. With our middleware, a valid token always passes, and failures are counted per `CF-Connecting-IP`, falling back to X-Forwarded-For from our nginx.
+- **DNS-rebinding protection is on.** Allowed hosts are `127.0.0.1:*`, `localhost:*`, `mcp:*` plus `MCP_ALLOWED_HOSTS` (`review.zdime.in`). nginx forwards `$http_host`, so the port is kept.
+- **Evidence:**
+  - TOOL-VERIFIED needs a run_id. Seeded tool evidence gets the latest finished run, or is dropped if none exists.
+  - DATASHEET-CITED needs a file plus a page or section.
+  - Excerpts are at most 300 characters. Results are trimmed to about 8 kB by `fit()`, and `get_block` lists check IDs only.
+- **Documents:** pypdf; control characters stripped; windows that are mostly glyph garbage skipped. Average text under 20 characters per page means `no_searchable_text`: 9 datasheets, including Y1/Y2, USBLC6-2 and J4. The embedding model is baked into the image, because runtime outbound traffic goes only to Cloudflare.
+- **Retrieval tried and rejected:** a per-document role header on chunks. It regressed the core eval from 30/30 to 28/30 and the owner set from 4/5 to 1/5. Known miss: owner question 1 ("input voltage" against the datasheet's "supply voltage").
+- **ERC/DRC jobs run with every check enabled** (§3a/§4a). Three DRC types stop at exactly 199, which means kicad-cli capped them; the summary marks them `capped`.
+- **KiCanvas:**
+  - It doesn't parse KiCad 10 pad nets, so board net highlighting is our own canvas overlay from `pin.x/y`, through `camera.world_to_screen`.
+  - Selection must happen after the viewer's `loaded` barrier opens, and is confirmed and retried (`selectSticky`). Schematic sheet switches are re-applied until they stick.
+- **Feed:** findings, check results and ERC/DRC runs, newest first. Audit lookups appear only with "Show lookups". Reviews target `finding:<id>`, `check_result:<id>` or `tool_run:<id>`.

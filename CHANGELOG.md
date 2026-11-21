@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-11-22: Phase 1 (steps 2-8)
+- **Docker Compose stack** (web, api, mcp, worker, db with pgvector), all on 127.0.0.1. One app image (KiCad 10 PPA + ngspice + Python 3.12 + the embedding model baked in).
+- **Ingest:**
+  - reproduces the Phase 0 cross-validation and block map
+  - loads the parts, pins (with pad coordinates), nets, blocks, the 111 checks and the known findings KO-01…KO-15
+  - persists the knowledge graph
+- **ERC/DRC** run as worker jobs with every check on, saved as tool runs (ERC 336; DRC 822 / 16 unconnected / 341 parity).
+- **Document search:**
+  - 4,195 chunks with page numbers and INDEX match type
+  - 9 image-only datasheets detected
+  - eval 34/35 (core 30/30, owner 4/5)
+- **MCP server at /mcp:**
+  - 8 read-only tools with the evidence envelope
+  - per-user bearer tokens, rate limit, audit log
+  - admin CLI; Inspector end-to-end script
+- **Web UI:**
+  - login with rate limit
+  - findings feed with Accept/Reject/Comment and a "Show lookups" toggle
+  - search, Run check, Run ERC/DRC, blocks panel
+  - KiCanvas viewer: jumps to the part's sheet; board net overlay
+  - light and dark mode
+- `docs/CONNECTOR-SETUP.md` for adding the connector in Claude.
+- 59 tests; UI e2e script.
+
 ## 2026-11-22: Phase 1 step 0: no-API architecture
 - Synced `pcb-review-assistant-prompt.md` (22 Nov 02:00, "NO ANTHROPIC API"): the app makes no LLM calls and exposes its tools as a remote MCP server (custom connector) at `review.zdime.in/mcp`. The web UI has a findings feed instead of a chat.
 - `CLAUDE.md`: new LLM-architecture section (mcp service, bearer tokens, tool envelope, feed vs audit log); outbound traffic only to Cloudflare; Cloudflare Access must exclude `/mcp`.
