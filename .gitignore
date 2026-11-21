@@ -10,3 +10,4 @@ __pycache__/
 __MACOSX/
 *.kicad_prl
 .playwright-cli/
+web/dist/
