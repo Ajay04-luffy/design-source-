@@ -1,0 +1,7 @@
+(version 1)
+(rule fine_pitch_power_pins
+  (condition "A.Type == 'Pad' && B.Type == 'Pad' && ((A.memberOfFootprint('U26') && B.memberOfFootprint('U26')) || (A.memberOfFootprint('U36') && B.memberOfFootprint('U36')) || (A.memberOfFootprint('U2') && B.memberOfFootprint('U2')) || (A.memberOfFootprint('U4') && B.memberOfFootprint('U4')))")
+  (constraint clearance (min 0.15mm)))
+(rule analog_spacing
+  (condition "A.hasNetclass('Analog') && A.Type == 'Track' && B.Type == 'Track'")
+  (constraint clearance (min 0.2mm)))

@@ -1,0 +1,827 @@
+{
+ "BZ|SEA-12095 5V passive|BUZ-TH_BD12.0-P6.50-D0.6-FD": {
+  "code": "C7428406",
+  "mpn": "SEA-12095-0540-42\u03a9-40P6.5",
+  "mfr": "S&S"
+ },
+ "C|100n 100V|C_0805_2012Metric": {
+  "code": "C106243",
+  "mpn": "CC0805KKX7R0BB104",
+  "mfr": "YAGEO"
+ },
+ "C|1u 100V|C_1206_3216Metric": {
+  "code": "C282823",
+  "mpn": "TCC1206X7R105K101HT",
+  "mfr": "CCTC"
+ },
+ "C|470u 50V|CP_Radial_D10.0mm_P5.00mm": {
+  "code": "C106666",
+  "mpn": "ERS1HM471G20OT",
+  "mfr": "AISHI(Aihua Group)"
+ },
+ "C|4.7u 100V|C_1210_3225Metric": {
+  "code": "C49451356",
+  "mpn": "TCC1210X7R475K101MT",
+  "mfr": "CCTC"
+ },
+ "C|100n|C_0603_1608Metric": {
+  "code": "C14663",
+  "mpn": "CC0603KRX7R9BB104",
+  "mfr": "YAGEO"
+ },
+ "C|10n|C_0603_1608Metric": {
+  "code": "C100042",
+  "mpn": "CC0603KRX7R9BB103",
+  "mfr": "YAGEO"
+ },
+ "C|330u 63V|CP_Radial_D10.0mm_P5.00mm": {
+  "code": "C106535",
+  "mpn": "ERF1JM331G20OT",
+  "mfr": "AISHI(Aihua Group)"
+ },
+ "C|2.2u 100V|C_1210_3225Metric": {
+  "code": "C5449052",
+  "mpn": "TCC1210X7R225K101MT",
+  "mfr": "CCTC"
+ },
+ "C|1u 25V|C_0603_1608Metric": {
+  "code": "C380328",
+  "mpn": "TCC0603X7R105K250CT",
+  "mfr": "CCTC"
+ },
+ "C|100n 25V|C_0603_1608Metric": {
+  "code": "C14663",
+  "mpn": "CC0603KRX7R9BB104",
+  "mfr": "YAGEO"
+ },
+ "C|1n|C_0603_1608Metric": {
+  "code": "C100040",
+  "mpn": "CC0603KRX7R9BB102",
+  "mfr": "YAGEO"
+ },
+ "C|100n 50V|C_0603_1608Metric": {
+  "code": "C14663",
+  "mpn": "CC0603KRX7R9BB104",
+  "mfr": "YAGEO"
+ },
+ "C|15n|C_0603_1608Metric": {
+  "code": "C107076",
+  "mpn": "CC0603KRX7R9BB153",
+  "mfr": "YAGEO"
+ },
+ "C|68p|C_0603_1608Metric": {
+  "code": "C62782",
+  "mpn": "CC0603JRNPO9BN680",
+  "mfr": "YAGEO"
+ },
+ "C|22u 25V|C_1210_3225Metric": {
+  "code": "C2918511",
+  "mpn": "CS3225X7R226K250NRL",
+  "mfr": "Samwha Capacitor"
+ },
+ "C|6.8n|C_0603_1608Metric": {
+  "code": "C107097",
+  "mpn": "CC0603KRX7R9BB682",
+  "mfr": "YAGEO"
+ },
+ "C|10u 25V|C_0805_2012Metric": {
+  "code": "C18185759",
+  "mpn": "TCC0805X5R106M250FT",
+  "mfr": "CCTC"
+ },
+ "C|33n|C_0603_1608Metric": {
+  "code": "C106856",
+  "mpn": "CC0603KRX7R9BB333",
+  "mfr": "YAGEO"
+ },
+ "C|22u 10V|C_0805_2012Metric": {
+  "code": "C380338",
+  "mpn": "TCC0805X5R226M100FT",
+  "mfr": "CCTC"
+ },
+ "C|4.7u|C_0805_2012Metric": {
+  "code": "C277499",
+  "mpn": "CC0805KKX7R7BB475",
+  "mfr": "YAGEO"
+ },
+ "C|1u|C_0603_1608Metric": {
+  "code": "C380328",
+  "mpn": "TCC0603X7R105K250CT",
+  "mfr": "CCTC"
+ },
+ "C|2.2u|C_0603_1608Metric": {
+  "code": "C914769",
+  "mpn": "CC0603KRX7R7BB225",
+  "mfr": "YAGEO"
+ },
+ "C|12p|C_0603_1608Metric": {
+  "code": "C38523",
+  "mpn": "CL10C120JB8NNNC",
+  "mfr": "Samsung Electro-Mechanics"
+ },
+ "C|82n|C_0603_1608Metric": {
+  "code": "C107100",
+  "mpn": "CC0603KRX7R9BB823",
+  "mfr": "YAGEO"
+ },
+ "C|180p|C_0603_1608Metric": {
+  "code": "C107041",
+  "mpn": "CC0603JRNPO9BN181",
+  "mfr": "YAGEO"
+ },
+ "C|4.7u 25V|C_0805_2012Metric": {
+  "code": "C354262",
+  "mpn": "CC0805KKX7R8BB475",
+  "mfr": "YAGEO"
+ },
+ "C|2.2u 16V|C_0603_1608Metric": {
+  "code": "C914769",
+  "mpn": "CC0603KRX7R7BB225",
+  "mfr": "YAGEO"
+ },
+ "C|470n|C_0603_1608Metric": {
+  "code": "C326058",
+  "mpn": "CC0603KRX7R8BB474",
+  "mfr": "YAGEO"
+ },
+ "C|22n 100V|C_0603_1608Metric": {
+  "code": "C313105",
+  "mpn": "CC0603KRX7R0BB223",
+  "mfr": "YAGEO"
+ },
+ "C|220n 25V|C_0603_1608Metric": {
+  "code": "C106857",
+  "mpn": "CC0603KRX7R8BB224",
+  "mfr": "YAGEO"
+ },
+ "C|1n 100V|C_0603_1608Metric": {
+  "code": "C106247",
+  "mpn": "CC0603KRX7R0BB102",
+  "mfr": "YAGEO"
+ },
+ "C|2.2n|C_0603_1608Metric": {
+  "code": "C374074",
+  "mpn": "TCC0603X7R222K500CT",
+  "mfr": "CCTC"
+ },
+ "C|100u 63V polymer|CP_Elec_10x10.5": {
+  "code": "C54321630",
+  "mpn": "MA63V100M10X10",
+  "mfr": "jieerrui"
+ },
+ "C|10u 25V|C_1206_3216Metric": {
+  "code": "C70462",
+  "mpn": "CC1206KKX7R8BB106",
+  "mfr": "YAGEO"
+ },
+ "C|10u 10V|C_0805_2012Metric": {
+  "code": "C380331",
+  "mpn": "TCC0805X5R106K100FT",
+  "mfr": "CCTC"
+ },
+ "C|220u 10V|CP_Elec_6.3x5.4": {
+  "code": "C2833309",
+  "mpn": "RVT220UF10V67RV0037",
+  "mfr": "KNSCHA"
+ },
+ "C|15p|C_0603_1608Metric": {
+  "code": "C1644",
+  "mpn": "CL10C150JB8NNNC",
+  "mfr": "Samsung Electro-Mechanics"
+ },
+ "C|100u 10V|CP_Elec_5x5.4": {
+  "code": "C46550392",
+  "mpn": "JVJ10V100M5x5",
+  "mfr": "jieerrui"
+ },
+ "D|SMCJ33CA|D_SMC": {
+  "code": "C310048",
+  "mpn": "SMCJ33CA/TR13",
+  "mfr": "Brightking"
+ },
+ "D|green|LED_0603_1608Metric": {
+  "code": "C12624",
+  "mpn": "KT-0603G",
+  "mfr": "Hubei KENTO Elec"
+ },
+ "D|12V BZT52C12|D_SOD-123": {
+  "code": "C173429",
+  "mpn": "BZT52C12",
+  "mfr": "MDD(Microdiode Semiconductor)"
+ },
+ "D|PDS760-13 60V 7A|D_PowerDI-5": {
+  "code": "C96113",
+  "mpn": "PDS760-13",
+  "mfr": "Diodes Incorporated"
+ },
+ "D|SS14|D_SMA": {
+  "code": "C2480",
+  "mpn": "SS14",
+  "mfr": "MDD(Microdiode Semiconductor)"
+ },
+ "D|blue|LED_0603_1608Metric": {
+  "code": "C2288",
+  "mpn": "KT-0603B",
+  "mfr": "Hubei KENTO Elec"
+ },
+ "D|SS210 100V 2A|D_SMA": {
+  "code": "C14996",
+  "mpn": "SS210",
+  "mfr": "MDD(Microdiode Semiconductor)"
+ },
+ "D|SMBJ33CA|D_SMB": {
+  "code": "C78420",
+  "mpn": "SMBJ33CA",
+  "mfr": "Brightking"
+ },
+ "D|green SAFE|LED_0603_1608Metric": {
+  "code": "C12624",
+  "mpn": "KT-0603G",
+  "mfr": "Hubei KENTO Elec"
+ },
+ "D|red HTR BUS|LED_0603_1608Metric": {
+  "code": "C2286",
+  "mpn": "KT-0603R",
+  "mfr": "Hubei KENTO Elec"
+ },
+ "D|SS36 60V 3A|D_SMA": {
+  "code": "C16015",
+  "mpn": "SS36",
+  "mfr": "MDD(Microdiode Semiconductor)"
+ },
+ "D|red HE0|LED_0603_1608Metric": {
+  "code": "C2286",
+  "mpn": "KT-0603R",
+  "mfr": "Hubei KENTO Elec"
+ },
+ "D|red HE1|LED_0603_1608Metric": {
+  "code": "C2286",
+  "mpn": "KT-0603R",
+  "mfr": "Hubei KENTO Elec"
+ },
+ "D|red BED SSR|LED_0603_1608Metric": {
+  "code": "C2286",
+  "mpn": "KT-0603R",
+  "mfr": "Hubei KENTO Elec"
+ },
+ "D|red CHM SSR|LED_0603_1608Metric": {
+  "code": "C2286",
+  "mpn": "KT-0603R",
+  "mfr": "Hubei KENTO Elec"
+ },
+ "D|BAT54S|SOT-23": {
+  "code": "C47546",
+  "mpn": "BAT54S,215",
+  "mfr": "Nexperia"
+ },
+ "D|NUP2105L|SOT-23": {
+  "code": "C2890118",
+  "mpn": "NUP2105LT1G",
+  "mfr": "TECH PUBLIC"
+ },
+ "D|green ACT|LED_0603_1608Metric": {
+  "code": "C12624",
+  "mpn": "KT-0603G",
+  "mfr": "Hubei KENTO Elec"
+ },
+ "D|red PWR|LED_0603_1608Metric": {
+  "code": "C2286",
+  "mpn": "KT-0603R",
+  "mfr": "Hubei KENTO Elec"
+ },
+ "F|15A ATO blade + holder|FuseHolder_Blade_ATO_Littelfuse_FLR_178.6165": {
+  "code": "C207061",
+  "mpn": "178.6165.0002",
+  "mfr": "Littelfuse"
+ },
+ "F|8A fast 0451008.MRL|Fuse_Littelfuse-NANO2-451_453": {
+  "code": "C142876",
+  "mpn": "0451008.MRL",
+  "mfr": "Littelfuse"
+ },
+ "F|PTC 100mA 60V|Fuse_1812_4532Metric": {
+  "code": "C20993",
+  "mpn": "SMD1812P010TF",
+  "mfr": "RUILON(Shenzhen Ruilongyuan Elec)"
+ },
+ "F|PTC 3A hold 30V|Fuse_2920_7451Metric": {
+  "code": "C20829",
+  "mpn": "SMD2920P300TF/15",
+  "mfr": "RUILON(Shenzhen Ruilongyuan Elec)"
+ },
+ "F|PTC 750mA 16V|Fuse_1812_4532Metric": {
+  "code": "C20997",
+  "mpn": "SMD1812P075TF/33",
+  "mfr": "RUILON(Shenzhen Ruilongyuan Elec)"
+ },
+ "F|PTC 200mA 60V|Fuse_1812_4532Metric": {
+  "code": "C2937639",
+  "mpn": "SMD1812P020TF",
+  "mfr": "PTTC(Polytronics Tech)"
+ },
+ "F|PTC 1.5A 16V|Fuse_1812_4532Metric": {
+  "code": "C32404",
+  "mpn": "SMD1812P150TF/24",
+  "mfr": "RUILON(Shenzhen Ruilongyuan Elec)"
+ },
+ "F|5A fast 0451005.MRL|Fuse_Littelfuse-NANO2-451_453": {
+  "code": "C48467",
+  "mpn": "0451005.MRL",
+  "mfr": "Littelfuse"
+ },
+ "F|PTC 1.1A 16V|Fuse_1812_4532Metric": {
+  "code": "C21000",
+  "mpn": "SMD1812P110TF/33",
+  "mfr": "RUILON(Shenzhen Ruilongyuan Elec)"
+ },
+ "F|PTC 200mA 16V|Fuse_1206_3216Metric": {
+  "code": "C20984",
+  "mpn": "SMD1206P020TF",
+  "mfr": "RUILON(Shenzhen Ruilongyuan Elec)"
+ },
+ "F|PTC 500mA|Fuse_1206_3216Metric": {
+  "code": "C43379",
+  "mpn": "SMD1206P050TF/13.2",
+  "mfr": "RUILON(Shenzhen Ruilongyuan Elec)"
+ },
+ "FB|600R@100MHz|L_0603_1608Metric": {
+  "code": "C19330",
+  "mpn": "BLM18AG601SN1D",
+  "mfr": "Murata Electronics"
+ },
+ "J|J|CONN-TH_P5.08_KF128-5.08-2P": {
+  "code": "C474952",
+  "mpn": "KF128-5.08-2P-AA",
+  "mfr": "Cixi Kefa Elec"
+ },
+ "J|J|PinHeader_2x05_P1.27mm_Vertical_SMD": {
+  "code": "C41376037",
+  "mpn": "HX PZ1.27-2x5P TP",
+  "mfr": "hanxia"
+ },
+ "J|J|PinHeader_2x07_P2.54mm_Vertical": {
+  "code": "C11215",
+  "mpn": "2.54-2*7P2.54 mm pitch 2\u00d75 pin IDC box header",
+  "mfr": "BOOMELE(Boom Precision Elec)"
+ },
+ "J|J|Molex_Micro-Fit_3.0_43045-0412_2x02_P3.00mm_Vertical": {
+  "code": "C277721",
+  "mpn": "430450412",
+  "mfr": "MOLEX"
+ },
+ "J|J|JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical": {
+  "code": "C158012",
+  "mpn": "B2B-XH-A(LF)(SN)",
+  "mfr": "JST"
+ },
+ "J|J|JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical": {
+  "code": "C144394",
+  "mpn": "B3B-XH-A(LF)(SN)",
+  "mfr": "JST"
+ },
+ "J|J|JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical": {
+  "code": "C157991",
+  "mpn": "B5B-XH-A(LF)(SN)",
+  "mfr": "JST"
+ },
+ "J|J|CONN-TH_P3.50_KF350-3.5-2P": {
+  "code": "C474892",
+  "mpn": "KF350-3.5-2P",
+  "mfr": "Cixi Kefa Elec"
+ },
+ "J|J|microSD_HC_Hirose_DM3AT-SF-PEJM5": {
+  "code": "C114218",
+  "mpn": "DM3AT-SF-PEJM5",
+  "mfr": "HRS(Hirose)"
+ },
+ "J|J|PinHeader_2x04_P2.54mm_Vertical": {
+  "code": "C32713277",
+  "mpn": "HX PZ2.54-2x4P ZZ",
+  "mfr": "hanxia"
+ },
+ "J|J|USB_C_Receptacle_HRO_TYPE-C-31-M-12": {
+  "code": "C165948",
+  "mpn": "TYPE-C-31-M-12",
+  "mfr": "Korean Hroparts Elec"
+ },
+ "J|J|USB_A_Molex_67643_Horizontal": {
+  "code": "C2798029",
+  "mpn": "676430910",
+  "mfr": "MOLEX"
+ },
+ "J|J|Hirose_DF40C-100DS-0.4V_2x50_P0.4mm": {
+  "code": "C597931",
+  "mpn": "DF40C-100DS-0.4V(51)",
+  "mfr": "HRS(Hirose)"
+ },
+ "J|J|DF40C-100DS_CM5_pins101-200": {
+  "code": "C597931",
+  "mpn": "DF40C-100DS-0.4V(51)",
+  "mfr": "HRS(Hirose)"
+ },
+ "J|J|JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical": {
+  "code": "C131337",
+  "mpn": "B2B-PH-K-S(LF)(SN)",
+  "mfr": "JST"
+ },
+ "J|J|JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal": {
+  "code": "C160404",
+  "mpn": "SM04B-SRSS-TB(LF)(SN)",
+  "mfr": "JST"
+ },
+ "J|J|HDMI_A_Amphenol_10029449-x01xLF_Horizontal": {
+  "code": "C427307",
+  "mpn": "10029449-111RLF",
+  "mfr": "Amphenol ICC"
+ },
+ "J|J|FPC-SMD_AFC07-S22ECA-00": {
+  "code": "C262642",
+  "mpn": "AFC07-S22ECA-00",
+  "mfr": "JUSHUO"
+ },
+ "JP|JP|PinHeader_1x03_P2.54mm_Vertical": {
+  "code": "C49257",
+  "mpn": "2.54-1*3PPin",
+  "mfr": "BOOMELE(Boom Precision Elec)"
+ },
+ "JP|JP|PinHeader_1x02_P2.54mm_Vertical": {
+  "code": "C32713268",
+  "mpn": "HX PZ2.54-1x2P ZZ",
+  "mfr": "hanxia"
+ },
+ "L|15u 6.5A FXL1040|L_Changjiang_FXL1040": {
+  "code": "C475916",
+  "mpn": "FXL1040-150-M",
+  "mfr": "cjiang (Changjiang Microelectronics Tech)"
+ },
+ "L|6.8u 8.5A FXL1040|L_Changjiang_FXL1040": {
+  "code": "C167231",
+  "mpn": "FXL1040-6R8-M",
+  "mfr": "cjiang (Changjiang Microelectronics Tech)"
+ },
+ "L|4.7u 4.5A FXL0530|L_Changjiang_FXL0530": {
+  "code": "C177246",
+  "mpn": "FXL0530-4R7-M",
+  "mfr": "cjiang (Changjiang Microelectronics Tech)"
+ },
+ "L|47u 1.5A|L_Bourns_SRN8040TA": {
+  "code": "C3224219",
+  "mpn": "SRN8040TA-470M",
+  "mfr": "BOURNS"
+ },
+ "Q|NTMFS5C670NLT1G|ONSemi_SO-8FL_488AA": {
+  "code": "C179626",
+  "mpn": "NTMFS5C670NLT1G",
+  "mfr": "onsemi"
+ },
+ "Q|BSC070N10NS5|TDSON-8-1": {
+  "code": "C534364",
+  "mpn": "BSC070N10NS5",
+  "mfr": "Infineon Technologies"
+ },
+ "Q|MMBTA06|SOT-23": {
+  "code": "C77760",
+  "mpn": "MMBTA06LT1G",
+  "mfr": "onsemi"
+ },
+ "Q|2N7002|SOT-23": {
+  "code": "C8545",
+  "mpn": "2N7002",
+  "mfr": "Jiangsu Changjing Electronics Technology Co., Ltd."
+ },
+ "Q|AO3400A|SOT-23": {
+  "code": "C20917",
+  "mpn": "AO3400A",
+  "mfr": "Alpha & Omega Semicon"
+ },
+ "R|100k|R_0603_1608Metric": {
+  "code": "C25803",
+  "mpn": "0603WAF1003T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|10k|R_0603_1608Metric": {
+  "code": "C25804",
+  "mpn": "0603WAF1002T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|15k|R_0603_1608Metric": {
+  "code": "C22809",
+  "mpn": "0603WAF1502T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|4.7k|R_1206_3216Metric": {
+  "code": "C17936",
+  "mpn": "1206W4F4701T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|5.1k|R_0603_1608Metric": {
+  "code": "C23186",
+  "mpn": "0603WAF5101T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|22k|R_1206_3216Metric": {
+  "code": "C2907375",
+  "mpn": "FRC1206F2202TS",
+  "mfr": "FOJAN"
+ },
+ "R|1k|R_1206_3216Metric": {
+  "code": "C4410",
+  "mpn": "1206W4F1001T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|100k|R_1206_3216Metric": {
+  "code": "C17900",
+  "mpn": "1206W4F1003T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|4.7k|R_0603_1608Metric": {
+  "code": "C23162",
+  "mpn": "0603WAF4701T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|205k|R_1206_3216Metric": {
+  "code": "C488729",
+  "mpn": "RC1206FR-07205KL",
+  "mfr": "YAGEO"
+ },
+ "R|2.2M|R_0603_1608Metric": {
+  "code": "C22938",
+  "mpn": "0603WAF2204T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|10R 2W|R_2512_6332Metric": {
+  "code": "C2991665",
+  "mpn": "RPL-12K10R0FT",
+  "mfr": "FH (Guangdong Fenghua Advanced Tech)"
+ },
+ "R|39k|R_0603_1608Metric": {
+  "code": "C23153",
+  "mpn": "0603WAF3902T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|243k|R_0603_1608Metric": {
+  "code": "C7467321",
+  "mpn": "FRC0603F2433TS",
+  "mfr": "FOJAN"
+ },
+ "R|140k|R_0603_1608Metric": {
+  "code": "C185372",
+  "mpn": "RC0603FR-07140KL",
+  "mfr": "YAGEO"
+ },
+ "R|12.4k|R_0603_1608Metric": {
+  "code": "C2930060",
+  "mpn": "FRC0603F1242TS",
+  "mfr": "FOJAN"
+ },
+ "R|53.6k|R_0603_1608Metric": {
+  "code": "C2930115",
+  "mpn": "FRC0603F5362TS",
+  "mfr": "FOJAN"
+ },
+ "R|10.7k|R_0603_1608Metric": {
+  "code": "C5153968",
+  "mpn": "FRC0603F1072TS",
+  "mfr": "FOJAN"
+ },
+ "R|31.6k|R_0603_1608Metric": {
+  "code": "C2933196",
+  "mpn": "FRC0603F3162TS",
+  "mfr": "FOJAN"
+ },
+ "R|1k|R_0603_1608Metric": {
+  "code": "C21190",
+  "mpn": "0603WAF1001T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|2.2k|R_0603_1608Metric": {
+  "code": "C4190",
+  "mpn": "0603WAF2201T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|4.32k|R_0603_1608Metric": {
+  "code": "C2933221",
+  "mpn": "FRC0603F4321TS",
+  "mfr": "FOJAN"
+ },
+ "R|1R|R_0603_1608Metric": {
+  "code": "C22936",
+  "mpn": "0603WAF100KT5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|2.2R|R_0603_1608Metric": {
+  "code": "C22939",
+  "mpn": "0603WAF220KT5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|10R|R_0603_1608Metric": {
+  "code": "C22859",
+  "mpn": "0603WAF100JT5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|50mR 2W 1%|R_2512_6332Metric": {
+  "code": "C160588",
+  "mpn": "RLP25FEER050",
+  "mfr": "TA-I Tech"
+ },
+ "R|47R|R_0603_1608Metric": {
+  "code": "C23182",
+  "mpn": "0603WAF470JT5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|2.0k|R_0603_1608Metric": {
+  "code": "C22975",
+  "mpn": "0603WAF2001T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|22R|R_0603_1608Metric": {
+  "code": "C23345",
+  "mpn": "0603WAF220JT5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|100R|R_0603_1608Metric": {
+  "code": "C22775",
+  "mpn": "0603WAF1000T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|4.7k 0.1%|R_0603_1608Metric": {
+  "code": "C513565",
+  "mpn": "RT0603BRD074K7L",
+  "mfr": "YAGEO"
+ },
+ "R|1.27k 0.1%|R_0603_1608Metric": {
+  "code": "C861195",
+  "mpn": "RT0603BRD071K27L",
+  "mfr": "YAGEO"
+ },
+ "R|33R|R_0603_1608Metric": {
+  "code": "C23140",
+  "mpn": "0603WAF330JT5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|47k|R_0603_1608Metric": {
+  "code": "C25819",
+  "mpn": "0603WAF4702T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|330R|R_0603_1608Metric": {
+  "code": "C23138",
+  "mpn": "0603WAF3300T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|120R|R_0805_2012Metric": {
+  "code": "C17437",
+  "mpn": "0805W8F1200T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|12.0k 1%|R_0603_1608Metric": {
+  "code": "C22790",
+  "mpn": "0603WAF1202T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "SW|SW|SW_Push_1P1T_XKB_TS-1187A": {
+  "code": "C318884",
+  "mpn": "TS-1187A-B-A-B",
+  "mfr": "XKB Connection"
+ },
+ "U|LM74700QDBVRQ1|SOT-23-6": {
+  "code": "C2941042",
+  "mpn": "LM74700QDBVRQ1",
+  "mfr": "Texas Instruments"
+ },
+ "U|TL431 2.495V|SOT-23": {
+  "code": "C23892",
+  "mpn": "TL431AIDBZR",
+  "mfr": "Texas Instruments"
+ },
+ "U|LM393|SOIC-8_3.9x4.9mm_P1.27mm": {
+  "code": "C7955",
+  "mpn": "LM393DR2G",
+  "mfr": "onsemi"
+ },
+ "U|TPS54560DDAR|TI_SO-PowerPAD-8_ThermalVias": {
+  "code": "C31966",
+  "mpn": "TPS54560DDAR",
+  "mfr": "Texas Instruments"
+ },
+ "U|TPS62933DRLR|SOT-583-8": {
+  "code": "C3200405",
+  "mpn": "TPS62933DRLR",
+  "mfr": "Texas Instruments"
+ },
+ "U|STM32H743IIT6|LQFP-176_24x24mm_P0.5mm": {
+  "code": "C89597",
+  "mpn": "STM32H743IIT6",
+  "mfr": "STMicroelectronics"
+ },
+ "U|24C32 SOIC-8|SOIC-8_3.9x4.9mm_P1.27mm": {
+  "code": "C2688466",
+  "mpn": "AT24C32M/TR",
+  "mfr": "HGSEMI"
+ },
+ "U|TMC5160A-TA-T|TQFP-48-1EP_7x7mm_P0.5mm_EP5x5mm_ThermalVias": {
+  "code": "C516354",
+  "mpn": "TMC5160A-TA-T",
+  "mfr": "TRINAMIC Motion Control GmbH"
+ },
+ "U|74LVC1G08|SOT-23-5": {
+  "code": "C7666",
+  "mpn": "SN74LVC1G08DBVR",
+  "mfr": "Texas Instruments"
+ },
+ "U|74LVC1G04|SOT-23-5": {
+  "code": "C7827",
+  "mpn": "SN74LVC1G04DBVR",
+  "mfr": "Texas Instruments"
+ },
+ "U|LM74502DDFR|TSOT-23-8": {
+  "code": "C3236215",
+  "mpn": "LM74502DDFR",
+  "mfr": "Texas Instruments"
+ },
+ "U|UCC27524D|SOIC-8_3.9x4.9mm_P1.27mm": {
+  "code": "C465729",
+  "mpn": "UCC27524DR",
+  "mfr": "Texas Instruments"
+ },
+ "U|74LVC32APW|TSSOP-14_4.4x5mm_P0.65mm": {
+  "code": "C6087",
+  "mpn": "74LVC32APW,118",
+  "mfr": "Nexperia"
+ },
+ "U|MAX31856MUD+T|TSSOP-14_4.4x5mm_P0.65mm": {
+  "code": "C2653162",
+  "mpn": "MAX31856MUD+T",
+  "mfr": "Analog Devices Inc./Maxim Integrated"
+ },
+ "U|74AHCT1G125|SOT-23-5": {
+  "code": "C7484",
+  "mpn": "SN74AHCT1G125DBVR",
+  "mfr": "Texas Instruments"
+ },
+ "U|TCAN1044VDRQ1|SOIC-8_3.9x4.9mm_P1.27mm": {
+  "code": "C1852061",
+  "mpn": "TCAN1044VDRQ1",
+  "mfr": "Texas Instruments"
+ },
+ "U|USBLC6-2SC6|SOT-23-6": {
+  "code": "C2827654",
+  "mpn": "USBLC6-2SC6",
+  "mfr": "TECH PUBLIC"
+ },
+ "U|FSUSB42MUX|MSOP-10_3x3mm_P0.5mm": {
+  "code": "C11355",
+  "mpn": "FSUSB42MUX",
+  "mfr": "onsemi"
+ },
+ "U|USB2514B-AEZC|QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm": {
+  "code": "C16251",
+  "mpn": "USB2514B-AEZC-TR",
+  "mfr": "Microchip Tech"
+ },
+ "U|TPD4E05U06DQAR|USON-10_2.5x1.0mm_P0.5mm": {
+  "code": "C138714",
+  "mpn": "TPD4E05U06DQAR",
+  "mfr": "Texas Instruments"
+ },
+ "Y|25MHz 10pF 3225|Crystal_SMD_3225-4Pin_3.2x2.5mm": {
+  "code": "C70582",
+  "mpn": "X322525MMB4SI",
+  "mfr": "YXC Crystal Oscillators"
+ },
+ "Y|24MHz 12pF 3225|Crystal_SMD_3225-4Pin_3.2x2.5mm": {
+  "code": "C70590",
+  "mpn": "X322524MOB4SI",
+  "mfr": "YXC Crystal Oscillators"
+ },
+ "R|357k|R_0603_1608Metric": {
+  "code": "C23145",
+  "mpn": "0603WAF3573T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|18k|R_0603_1608Metric": {
+  "code": "C25810",
+  "mpn": "0603WAF1802T5E",
+  "mfr": "UNI-ROYAL(Uniroyal Elec)"
+ },
+ "R|2.5mR 1% 2512|R_2512_6332Metric": {
+  "code": "C154657",
+  "mpn": "LR2512-21R0025F4",
+  "mfr": "RALEC"
+ },
+ "D|1N4148W|D_SOD-123": {
+  "code": "C81598",
+  "mpn": "1N4148W",
+  "mfr": "ST(Semtech)"
+ },
+ "D|red VIN FAULT|LED_0603_1608Metric": {
+  "code": "C2286",
+  "mpn": "KT-0603R",
+  "mfr": "Hubei KENTO Elec"
+ },
+ "D|red VMOT FAULT|LED_0603_1608Metric": {
+  "code": "C2286",
+  "mpn": "KT-0603R",
+  "mfr": "Hubei KENTO Elec"
+ }
+}

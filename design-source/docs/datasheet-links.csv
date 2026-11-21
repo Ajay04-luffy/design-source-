@@ -1,0 +1,154 @@
+reference,function,manufacturer,mpn,lcsc,lcsc_page_with_datasheet,status
+BZ1,SEA-12095 5V passive,S&S,SEA-12095-0540-42Ω-40P6.5,C7428406,https://www.lcsc.com/product-detail/C7428406.html,PASS
+"C1,C5,C14,C18,C36,C47,C58,C102,C114,C135,C156,C177,C198,C219,C240,C261,C282,C303,C323,C374",100n 100V,YAGEO,CC0805KKX7R0BB104,C106243,https://www.lcsc.com/product-detail/C106243.html,PASS
+"C2,C4,C15,C17,C339",1u 100V,CCTC,TCC1206X7R105K101HT,C282823,https://www.lcsc.com/product-detail/C282823.html,PASS
+"C3,C16,C23,C24,C25",330u 63V,AISHI(Aihua Group),ERF1JM331G20OT,C106535,https://www.lcsc.com/product-detail/C106535.html,PASS
+"C6,C7,C19,C20,C33",1n,YAGEO,CC0603KRX7R9BB102,C100040,https://www.lcsc.com/product-detail/C100040.html,PASS
+"C8,C9,C13,C21,C22,C332,C333,C334,C335,C336,C337,C340,C341,C342,C343,C344,C345,C346,C347,C348,C349,C350,C351,C352,C353,C354,C355,C362,C365",10n,YAGEO,CC0603KRX7R9BB103,C100042,https://www.lcsc.com/product-detail/C100042.html,PASS
+C10,470u 50V,AISHI(Aihua Group),ERS1HM471G20OT,C106666,https://www.lcsc.com/product-detail/C106666.html,PASS
+"C11,C34,C35,C45,C46,C56,C57,C122,C128,C143,C149,C164,C170,C185,C191,C206,C212,C227,C233,C248,C254,C269,C275,C290,C296,C311,C317,C324,C375",4.7u 100V,CCTC,TCC1210X7R475K101MT,C49451356,https://www.lcsc.com/product-detail/C49451356.html,PASS
+"C12,C28,C29,C31,C32,C37,C44,C48,C55,C59,C66,C68,C69,C73,C74,C75,C76,C77,C78,C79,C80,C81,C82,C83,C84,C85,C86,C87,C90,C94,C95,C98,C99,C103,C108,C110,C113,C116,C131,C134,C137,C152,C155,C158,C173,C176,C179,C194,C197,C200,C215,C218,C221,C236,C239,C242,C257,C260,C263,C278,C281,C284,C299,C302,C305,C319,C320,C321,C322,C326,C327,C328,C329,C330,C356,C357,C358,C359,C360,C361,C363,C364,C367,C368,C371,C372,C373,C377,C378,C379,C380,C381,C382,C383,C384,C386,C387,C395,C396,C398",100n,YAGEO,CC0603KRX7R9BB104,C14663,https://www.lcsc.com/product-detail/C14663.html,PASS
+"C26,C27,C100,C101",2.2u 100V,CCTC,TCC1210X7R225K101MT,C5449052,https://www.lcsc.com/product-detail/C5449052.html,PASS
+"C30,C89,C93,C325,C388,C397",1u 25V,CCTC,TCC0603X7R105K250CT,C380328,https://www.lcsc.com/product-detail/C380328.html,PASS
+C38,15n,YAGEO,CC0603KRX7R9BB153,C107076,https://www.lcsc.com/product-detail/C107076.html,PASS
+"C39,C50,C61",68p,YAGEO,CC0603JRNPO9BN680,C62782,https://www.lcsc.com/product-detail/C62782.html,PASS
+"C40,C41,C42,C43,C51,C52,C53,C54,C62,C63,C64,C65,C106,C107,C393,C394",22u 25V,Samwha Capacitor,CS3225X7R226K250NRL,C2918511,https://www.lcsc.com/product-detail/C2918511.html,PASS
+"C49,C60",6.8n,YAGEO,CC0603KRX7R9BB682,C107097,https://www.lcsc.com/product-detail/C107097.html,PASS
+"C67,C376",10u 25V,CCTC,TCC0805X5R106M250FT,C18185759,https://www.lcsc.com/product-detail/C18185759.html,PASS
+C70,33n,YAGEO,CC0603KRX7R9BB333,C106856,https://www.lcsc.com/product-detail/C106856.html,PASS
+"C71,C72",22u 10V,CCTC,TCC0805X5R226M100FT,C380338,https://www.lcsc.com/product-detail/C380338.html,PASS
+"C88,C385",4.7u,YAGEO,CC0805KKX7R7BB475,C277499,https://www.lcsc.com/product-detail/C277499.html,PASS
+"C91,C92,C111,C132,C153,C174,C195,C216,C237,C258,C279,C300",2.2u,YAGEO,CC0603KRX7R7BB225,C914769,https://www.lcsc.com/product-detail/C914769.html,PASS
+"C96,C97",12p,Samsung Electro-Mechanics,CL10C120JB8NNNC,C38523,https://www.lcsc.com/product-detail/C38523.html,PASS
+C104,82n,YAGEO,CC0603KRX7R9BB823,C107100,https://www.lcsc.com/product-detail/C107100.html,PASS
+C105,180p,YAGEO,CC0603JRNPO9BN181,C107041,https://www.lcsc.com/product-detail/C107041.html,PASS
+"C109,C130,C151,C172,C193,C214,C235,C256,C277,C298",4.7u 25V,YAGEO,CC0805KKX7R8BB475,C354262,https://www.lcsc.com/product-detail/C354262.html,PASS
+"C112,C133,C154,C175,C196,C217,C238,C259,C280,C301",470n,YAGEO,CC0603KRX7R8BB474,C326058,https://www.lcsc.com/product-detail/C326058.html,PASS
+"C115,C136,C157,C178,C199,C220,C241,C262,C283,C304",22n 100V,YAGEO,CC0603KRX7R0BB223,C313105,https://www.lcsc.com/product-detail/C313105.html,PASS
+"C117,C119,C123,C125,C138,C140,C144,C146,C159,C161,C165,C167,C180,C182,C186,C188,C201,C203,C207,C209,C222,C224,C228,C230,C243,C245,C249,C251,C264,C266,C270,C272,C285,C287,C291,C293,C306,C308,C312,C314",220n 25V,YAGEO,CC0603KRX7R8BB224,C106857,https://www.lcsc.com/product-detail/C106857.html,PASS
+"C118,C120,C124,C126,C139,C141,C145,C147,C160,C162,C166,C168,C181,C183,C187,C189,C202,C204,C208,C210,C223,C225,C229,C231,C244,C246,C250,C252,C265,C267,C271,C273,C286,C288,C292,C294,C307,C309,C313,C315",1n 100V,YAGEO,CC0603KRX7R0BB102,C106247,https://www.lcsc.com/product-detail/C106247.html,PASS
+"C121,C127,C142,C148,C163,C169,C184,C190,C205,C211,C226,C232,C247,C253,C268,C274,C289,C295,C310,C316",2.2n,CCTC,TCC0603X7R222K500CT,C374074,https://www.lcsc.com/product-detail/C374074.html,PASS
+"C129,C150,C171,C192,C213,C234,C255,C276,C297,C318",100u 63V polymer,jieerrui,MA63V100M10X10,C54321630,https://www.lcsc.com/product-detail/C54321630.html,PASS
+C331,10u 25V,YAGEO,CC1206KKX7R8BB106,C70462,https://www.lcsc.com/product-detail/C70462.html,PASS
+"C338,C366,C370,C399,C400",10u 10V,CCTC,TCC0805X5R106K100FT,C380331,https://www.lcsc.com/product-detail/C380331.html,PASS
+C369,220u 10V,KNSCHA,RVT220UF10V67RV0037,C2833309,https://www.lcsc.com/product-detail/C2833309.html,PASS
+"C389,C390",15p,Samsung Electro-Mechanics,CL10C150JB8NNNC,C1644,https://www.lcsc.com/product-detail/C1644.html,PASS
+"C391,C392",100u 10V,jieerrui,JVJ10V100M5x5,C46550392,https://www.lcsc.com/product-detail/C46550392.html,PASS
+"D1,D6,D10",12V BZT52C12,MDD(Microdiode Semiconductor),BZT52C12,C173429,https://www.lcsc.com/product-detail/C173429.html,PASS
+"D2,D7",1N4148W,ST(Semtech),1N4148W,C81598,https://www.lcsc.com/product-detail/C81598.html,USER_REVIEW
+"D3,D8,D25,D27,D29,D30,D31,D77",red HTR BUS,Hubei KENTO Elec,KT-0603R,C2286,https://www.lcsc.com/product-detail/C2286.html,PASS
+D4,SMCJ33CA,Brightking,SMCJ33CA/TR13,C310048,https://www.lcsc.com/product-detail/C310048.html,PASS
+"D5,D9,D12,D14,D16,D19,D22,D24,D33,D36,D39,D42,D45,D48,D75,D76",green,Hubei KENTO Elec,KT-0603G,C12624,https://www.lcsc.com/product-detail/C12624.html,PASS
+"D11,D13,D15",PDS760-13 60V 7A,Diodes Incorporated,PDS760-13,C96113,https://www.lcsc.com/product-detail/C96113.html,PASS
+"D17,D18,D32,D35,D38,D41,D44,D47,D71,D78",SS14,MDD(Microdiode Semiconductor),SS14,C2480,https://www.lcsc.com/product-detail/C2480.html,PASS
+D20,blue,Hubei KENTO Elec,KT-0603B,C2288,https://www.lcsc.com/product-detail/C2288.html,PASS
+D21,SS210 100V 2A,MDD(Microdiode Semiconductor),SS210,C14996,https://www.lcsc.com/product-detail/C14996.html,PASS
+D23,SMBJ33CA,Brightking,SMBJ33CA,C78420,https://www.lcsc.com/product-detail/C78420.html,PASS
+"D26,D28",SS36 60V 3A,MDD(Microdiode Semiconductor),SS36,C16015,https://www.lcsc.com/product-detail/C16015.html,PASS
+"D34,D37,D40,D43,D46,D49,D50,D51,D52,D53,D54,D55,D56,D57,D58,D59,D60,D61,D62,D63,D64,D65,D66,D67,D68,D69,D70,D72,D73",BAT54S,Nexperia,"BAT54S,215",C47546,https://www.lcsc.com/product-detail/C47546.html,PASS
+D74,NUP2105L,TECH PUBLIC,NUP2105LT1G,C2890118,https://www.lcsc.com/product-detail/C2890118.html,PASS
+"F1,F2",15A ATO blade + holder,Littelfuse,178.6165.0002,C207061,https://www.lcsc.com/product-detail/C207061.html,PASS
+"F3,F4",8A fast 0451008.MRL,Littelfuse,0451008.MRL,C142876,https://www.lcsc.com/product-detail/C142876.html,PASS
+"F5,F6",PTC 100mA 60V,RUILON(Shenzhen Ruilongyuan Elec),SMD1812P010TF,C20993,https://www.lcsc.com/product-detail/C20993.html,PASS
+F7,PTC 3A hold 30V,RUILON(Shenzhen Ruilongyuan Elec),SMD2920P300TF/15,C20829,https://www.lcsc.com/product-detail/C20829.html,PASS
+"F8,F11",PTC 750mA 16V,RUILON(Shenzhen Ruilongyuan Elec),SMD1812P075TF/33,C20997,https://www.lcsc.com/product-detail/C20997.html,PASS
+F9,PTC 200mA 60V,PTTC(Polytronics Tech),SMD1812P020TF,C2937639,https://www.lcsc.com/product-detail/C2937639.html,PASS
+F10,PTC 1.5A 16V,RUILON(Shenzhen Ruilongyuan Elec),SMD1812P150TF/24,C32404,https://www.lcsc.com/product-detail/C32404.html,PASS
+F12,5A fast 0451005.MRL,Littelfuse,0451005.MRL,C48467,https://www.lcsc.com/product-detail/C48467.html,PASS
+"F13,F14",PTC 1.1A 16V,RUILON(Shenzhen Ruilongyuan Elec),SMD1812P110TF/33,C21000,https://www.lcsc.com/product-detail/C21000.html,PASS
+F15,PTC 200mA 16V,RUILON(Shenzhen Ruilongyuan Elec),SMD1206P020TF,C20984,https://www.lcsc.com/product-detail/C20984.html,PASS
+"F16,F17",PTC 500mA,RUILON(Shenzhen Ruilongyuan Elec),SMD1206P050TF/13.2,C43379,https://www.lcsc.com/product-detail/C43379.html,PASS
+FB1,600R@100MHz,Murata Electronics,BLM18AG601SN1D,C19330,https://www.lcsc.com/product-detail/C19330.html,PASS
+"J1,J2,J16,J17",CONN-TH_P5.08_KF128-5.08-2P,Cixi Kefa Elec,KF128-5.08-2P-AA,C474952,https://www.lcsc.com/product-detail/C474952.html,PASS
+J3,PinHeader_2x05_P1.27mm_Vertical_SMD,hanxia,HX PZ1.27-2x5P TP,C41376037,https://www.lcsc.com/product-detail/C41376037.html,PASS
+J4,PinHeader_2x07_P2.54mm_Vertical,BOOMELE(Boom Precision Elec),2.54-2*7P2.54 mm pitch 2×5 pin IDC box header,C11215,https://www.lcsc.com/product-detail/C11215.html,PASS
+"J5,J6,J7,J8,J9,J10,J11,J12,J13,J14,J53",Molex_Micro-Fit_3.0_43045-0412_2x02_P3.00mm_Vertical,MOLEX,430450412,C277721,https://www.lcsc.com/product-detail/C277721.html,PASS
+"J15,J18,J19,J26,J43,J44,J45,J46",JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical,JST,B2B-XH-A(LF)(SN),C158012,https://www.lcsc.com/product-detail/C158012.html,PASS
+"J20,J21,J22,J23,J24,J25,J27,J28,J29,J30,J31,J32,J33,J34,J35,J36,J37,J38,J39,J40,J42,J50",JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,JST,B3B-XH-A(LF)(SN),C144394,https://www.lcsc.com/product-detail/C144394.html,PASS
+"J41,J52",JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical,JST,B5B-XH-A(LF)(SN),C157991,https://www.lcsc.com/product-detail/C157991.html,PASS
+"J47,J48",CONN-TH_P3.50_KF350-3.5-2P,Cixi Kefa Elec,KF350-3.5-2P,C474892,https://www.lcsc.com/product-detail/C474892.html,PASS
+J49,microSD_HC_Hirose_DM3AT-SF-PEJM5,HRS(Hirose),DM3AT-SF-PEJM5,C114218,https://www.lcsc.com/product-detail/C114218.html,PASS
+J51,PinHeader_2x04_P2.54mm_Vertical,hanxia,HX PZ2.54-2x4P ZZ,C32713277,https://www.lcsc.com/product-detail/C32713277.html,PASS
+J54,USB_C_Receptacle_HRO_TYPE-C-31-M-12,Korean Hroparts Elec,TYPE-C-31-M-12,C165948,https://www.lcsc.com/product-detail/C165948.html,PASS
+"J55,J56",USB_A_Molex_67643_Horizontal,MOLEX,676430910,C2798029,https://www.lcsc.com/product-detail/C2798029.html,PASS
+"J57,J58",Hirose_DF40C-100DS-0.4V_2x50_P0.4mm,HRS(Hirose),DF40C-100DS-0.4V(51),C597931,https://www.lcsc.com/product-detail/C597931.html,PASS
+J59,JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical,JST,B2B-PH-K-S(LF)(SN),C131337,https://www.lcsc.com/product-detail/C131337.html,PASS
+J60,JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal,JST,SM04B-SRSS-TB(LF)(SN),C160404,https://www.lcsc.com/product-detail/C160404.html,PASS
+J61,HDMI_A_Amphenol_10029449-x01xLF_Horizontal,Amphenol ICC,10029449-111RLF,C427307,https://www.lcsc.com/product-detail/C427307.html,PASS
+"J62,J63",FPC-SMD_AFC07-S22ECA-00 — FPC contact side and pin-1 orientation must match Raspberry Pi 5 cables (finding C10),JUSHUO,AFC07-S22ECA-00,C262642,https://www.lcsc.com/product-detail/C262642.html,USER_REVIEW
+"JP1,JP2",PinHeader_1x03_P2.54mm_Vertical,BOOMELE(Boom Precision Elec),2.54-1*3PPin,C49257,https://www.lcsc.com/product-detail/C49257.html,PASS
+"JP3,JP4,JP5,JP6,JP7,JP8,JP9",PinHeader_1x02_P2.54mm_Vertical,hanxia,HX PZ2.54-1x2P ZZ,C32713268,https://www.lcsc.com/product-detail/C32713268.html,PASS
+L1,15u 6.5A FXL1040,cjiang (Changjiang Microelectronics Tech),FXL1040-150-M,C475916,https://www.lcsc.com/product-detail/C475916.html,PASS
+"L2,L3",6.8u 8.5A FXL1040,cjiang (Changjiang Microelectronics Tech),FXL1040-6R8-M,C167231,https://www.lcsc.com/product-detail/C167231.html,PASS
+L4,4.7u 4.5A FXL0530,cjiang (Changjiang Microelectronics Tech),FXL0530-4R7-M,C177246,https://www.lcsc.com/product-detail/C177246.html,PASS
+L5,47u 1.5A,BOURNS,SRN8040TA-470M,C3224219,https://www.lcsc.com/product-detail/C3224219.html,PASS
+"Q1,Q2,Q89,Q90,Q91,Q101",NTMFS5C670NLT1G,onsemi,NTMFS5C670NLT1G,C179626,https://www.lcsc.com/product-detail/C179626.html,PASS
+"Q3,Q6",IPB033N10N5LF,Infineon Technologies,IPB033N10N5LF,C536498,https://www.lcsc.com/product-detail/C536498.html,USER_REVIEW
+"Q4,Q5,Q8,Q9,Q10,Q11,Q12,Q13,Q14,Q15,Q16,Q17,Q18,Q19,Q20,Q21,Q22,Q23,Q24,Q25,Q26,Q27,Q28,Q29,Q30,Q31,Q32,Q33,Q34,Q35,Q36,Q37,Q38,Q39,Q40,Q41,Q42,Q43,Q44,Q45,Q46,Q47,Q48,Q49,Q50,Q51,Q52,Q53,Q54,Q55,Q56,Q57,Q58,Q59,Q60,Q61,Q62,Q63,Q64,Q65,Q66,Q67,Q68,Q69,Q70,Q71,Q72,Q73,Q74,Q75,Q76,Q77,Q78,Q79,Q80,Q81,Q82,Q83,Q84,Q85,Q86,Q87,Q88",BSC070N10NS5,Infineon Technologies,BSC070N10NS5,C534364,https://www.lcsc.com/product-detail/C534364.html,PASS
+Q7,MMBTA06,onsemi,MMBTA06LT1G,C77760,https://www.lcsc.com/product-detail/C77760.html,PASS
+"Q92,Q93,Q102",2N7002,"Jiangsu Changjing Electronics Technology Co., Ltd.",2N7002,C8545,https://www.lcsc.com/product-detail/C8545.html,PASS
+"Q94,Q95,Q96,Q97,Q98,Q99,Q100",AO3400A,Alpha & Omega Semicon,AO3400A,C20917,https://www.lcsc.com/product-detail/C20917.html,PASS
+"R1,R17",2.5mR 1% 2512,RALEC,LR2512-21R0025F4,C154657,https://www.lcsc.com/product-detail/C154657.html,USER_REVIEW
+"R2,R18,R85,R86,R87,R88,R92,R93,R94,R95,R104,R105,R106,R107,R111,R112,R113,R114,R123,R124,R125,R126,R130,R131,R132,R133,R142,R143,R144,R145,R149,R150,R151,R152,R161,R162,R163,R164,R168,R169,R170,R171,R180,R181,R182,R183,R187,R188,R189,R190,R199,R200,R201,R202,R206,R207,R208,R209,R218,R219,R220,R221,R225,R226,R227,R228,R237,R238,R239,R240,R244,R245,R246,R247,R256,R257,R258,R259,R263,R264,R265,R266",10R,UNI-ROYAL(Uniroyal Elec),0603WAF100JT5E,C22859,https://www.lcsc.com/product-detail/C22859.html,PASS
+"R3,R11,R19,R27,R69,R71,R74,R273,R275,R396,R398,R414,R415,R418,R419,R420",1k,UNI-ROYAL(Uniroyal Elec),0603WAF1001T5E,C21190,https://www.lcsc.com/product-detail/C21190.html,PASS
+"R4,R36,R47,R54,R61",205k,YAGEO,RC1206FR-07205KL,C488729,https://www.lcsc.com/product-detail/C488729.html,PASS
+"R5,R31,R402,R403",5.1k,UNI-ROYAL(Uniroyal Elec),0603WAF5101T5E,C23186,https://www.lcsc.com/product-detail/C23186.html,PASS
+"R6,R9,R10,R13,R16,R22,R25,R26,R37,R50,R52,R57,R59,R64,R66,R68,R70,R77,R79,R82,R83,R84,R101,R102,R103,R120,R121,R122,R139,R140,R141,R158,R159,R160,R177,R178,R179,R196,R197,R198,R215,R216,R217,R234,R235,R236,R253,R254,R255,R271,R274,R276,R277,R280,R281,R284,R285,R288,R289,R292,R293,R294,R295,R296,R297,R298,R299,R300,R301,R302,R304,R306,R307,R309,R311,R312,R314,R316,R317,R319,R321,R322,R324,R326,R327,R329,R331,R332,R333,R334,R335,R336,R337,R338,R339,R340,R341,R342,R343,R344,R345,R346,R347,R348,R349,R350,R351,R352,R353,R354,R355,R356,R357,R358,R359,R360,R362,R363,R364,R366,R380,R382,R389,R390,R393,R394,R397,R399,R401,R404,R406,R407,R408,R409,R410,R411,R412,R413,R416,R417",10k,UNI-ROYAL(Uniroyal Elec),0603WAF1002T5E,C25804,https://www.lcsc.com/product-detail/C25804.html,PASS
+"R7,R12,R14,R23,R30,R44,R279,R283,R287,R291",100k,UNI-ROYAL(Uniroyal Elec),0603WAF1003T5E,C25803,https://www.lcsc.com/product-detail/C25803.html,PASS
+"R8,R24,R51",12.4k,FOJAN,FRC0603F1242TS,C2930060,https://www.lcsc.com/product-detail/C2930060.html,PASS
+R15,15k,UNI-ROYAL(Uniroyal Elec),0603WAF1502T5E,C22809,https://www.lcsc.com/product-detail/C22809.html,PASS
+R20,357k,UNI-ROYAL(Uniroyal Elec),0603WAF3573T5E,C23145,https://www.lcsc.com/product-detail/C23145.html,USER_REVIEW
+R21,18k,UNI-ROYAL(Uniroyal Elec),0603WAF1802T5E,C25810,https://www.lcsc.com/product-detail/C25810.html,USER_REVIEW
+"R28,R29,R270",4.7k,UNI-ROYAL(Uniroyal Elec),1206W4F4701T5E,C17936,https://www.lcsc.com/product-detail/C17936.html,PASS
+R32,22k,FOJAN,FRC1206F2202TS,C2907375,https://www.lcsc.com/product-detail/C2907375.html,PASS
+R33,1k,UNI-ROYAL(Uniroyal Elec),1206W4F1001T5E,C4410,https://www.lcsc.com/product-detail/C4410.html,PASS
+R34,100k,UNI-ROYAL(Uniroyal Elec),1206W4F1003T5E,C17900,https://www.lcsc.com/product-detail/C17900.html,PASS
+"R35,R38,R305,R310,R315,R320,R325,R330,R365,R369,R372,R375,R378",4.7k,UNI-ROYAL(Uniroyal Elec),0603WAF4701T5E,C23162,https://www.lcsc.com/product-detail/C23162.html,PASS
+"R39,R46,R53,R60",2.2M,UNI-ROYAL(Uniroyal Elec),0603WAF2204T5E,C22938,https://www.lcsc.com/product-detail/C22938.html,PASS
+"R40,R41,R42,R43",10R 2W,FH (Guangdong Fenghua Advanced Tech),RPL-12K10R0FT,C2991665,https://www.lcsc.com/product-detail/C2991665.html,PASS
+R45,39k,UNI-ROYAL(Uniroyal Elec),0603WAF3902T5E,C23153,https://www.lcsc.com/product-detail/C23153.html,PASS
+"R48,R55,R62,R75",243k,FOJAN,FRC0603F2433TS,C7467321,https://www.lcsc.com/product-detail/C7467321.html,PASS
+"R49,R76",140k,YAGEO,RC0603FR-07140KL,C185372,https://www.lcsc.com/product-detail/C185372.html,PASS
+"R56,R63",53.6k,FOJAN,FRC0603F5362TS,C2930115,https://www.lcsc.com/product-detail/C2930115.html,PASS
+"R58,R65",10.7k,FOJAN,FRC0603F1072TS,C5153968,https://www.lcsc.com/product-detail/C5153968.html,PASS
+R67,31.6k,FOJAN,FRC0603F3162TS,C2933196,https://www.lcsc.com/product-detail/C2933196.html,PASS
+"R72,R73,R421,R422",2.2k,UNI-ROYAL(Uniroyal Elec),0603WAF2201T5E,C4190,https://www.lcsc.com/product-detail/C4190.html,PASS
+R78,4.32k,FOJAN,FRC0603F4321TS,C2933221,https://www.lcsc.com/product-detail/C2933221.html,PASS
+"R80,R99,R118,R137,R156,R175,R194,R213,R232,R251",1R,UNI-ROYAL(Uniroyal Elec),0603WAF100KT5E,C22936,https://www.lcsc.com/product-detail/C22936.html,PASS
+"R81,R100,R119,R138,R157,R176,R195,R214,R233,R252",2.2R,UNI-ROYAL(Uniroyal Elec),0603WAF220KT5E,C22939,https://www.lcsc.com/product-detail/C22939.html,PASS
+"R89,R96,R108,R115,R127,R134,R146,R153,R165,R172,R184,R191,R203,R210,R222,R229,R241,R248,R260,R267",50mR 2W 1%,TA-I Tech,RLP25FEER050,C160588,https://www.lcsc.com/product-detail/C160588.html,PASS
+"R90,R91,R97,R98,R109,R110,R116,R117,R128,R129,R135,R136,R147,R148,R154,R155,R166,R167,R173,R174,R185,R186,R192,R193,R204,R205,R211,R212,R223,R224,R230,R231,R242,R243,R249,R250,R261,R262,R268,R269",47R,UNI-ROYAL(Uniroyal Elec),0603WAF470JT5E,C23182,https://www.lcsc.com/product-detail/C23182.html,PASS
+R272,2.0k,UNI-ROYAL(Uniroyal Elec),0603WAF2001T5E,C22975,https://www.lcsc.com/product-detail/C22975.html,PASS
+"R278,R282,R383",22R,UNI-ROYAL(Uniroyal Elec),0603WAF220JT5E,C23345,https://www.lcsc.com/product-detail/C23345.html,PASS
+"R286,R290,R303,R308,R313,R318,R323,R328,R361,R392,R395",100R,UNI-ROYAL(Uniroyal Elec),0603WAF1000T5E,C22775,https://www.lcsc.com/product-detail/C22775.html,PASS
+"R367,R370,R373,R376",4.7k 0.1%,YAGEO,RT0603BRD074K7L,C513565,https://www.lcsc.com/product-detail/C513565.html,PASS
+"R368,R371,R374,R377",1.27k 0.1%,YAGEO,RT0603BRD071K27L,C861195,https://www.lcsc.com/product-detail/C861195.html,PASS
+"R379,R381",33R,UNI-ROYAL(Uniroyal Elec),0603WAF330JT5E,C23140,https://www.lcsc.com/product-detail/C23140.html,PASS
+"R384,R385,R386,R387,R388",47k,UNI-ROYAL(Uniroyal Elec),0603WAF4702T5E,C25819,https://www.lcsc.com/product-detail/C25819.html,PASS
+R391,330R,UNI-ROYAL(Uniroyal Elec),0603WAF3300T5E,C23138,https://www.lcsc.com/product-detail/C23138.html,PASS
+R400,120R,UNI-ROYAL(Uniroyal Elec),0805W8F1200T5E,C17437,https://www.lcsc.com/product-detail/C17437.html,PASS
+R405,12.0k 1%,UNI-ROYAL(Uniroyal Elec),0603WAF1202T5E,C22790,https://www.lcsc.com/product-detail/C22790.html,PASS
+"SW1,SW2,SW3",SW_Push_1P1T_XKB_TS-1187A,XKB Connection,TS-1187A-B-A-B,C318884,https://www.lcsc.com/product-detail/C318884.html,PASS
+"U1,U3",LM74700QDBVRQ1,Texas Instruments,LM74700QDBVRQ1,C2941042,https://www.lcsc.com/product-detail/C2941042.html,PASS
+"U2,U4",TPS2493PWR,Texas Instruments,TPS2493PWR,C2653563,https://www.lcsc.com/product-detail/C2653563.html,USER_REVIEW
+U5,TL431 2.495V,Texas Instruments,TL431AIDBZR,C23892,https://www.lcsc.com/product-detail/C23892.html,PASS
+U6,LM393,onsemi,LM393DR2G,C7955,https://www.lcsc.com/product-detail/C7955.html,PASS
+"U7,U8,U9,U13",TPS54560DDAR,Texas Instruments,TPS54560DDAR,C31966,https://www.lcsc.com/product-detail/C31966.html,PASS
+U10,TPS62933DRLR,Texas Instruments,TPS62933DRLR,C3200405,https://www.lcsc.com/product-detail/C3200405.html,PASS
+U11,STM32H743IIT6,STMicroelectronics,STM32H743IIT6,C89597,https://www.lcsc.com/product-detail/C89597.html,PASS
+U12,24C32 SOIC-8,HGSEMI,AT24C32M/TR,C2688466,https://www.lcsc.com/product-detail/C2688466.html,PASS
+"U14,U15,U16,U17,U18,U19,U20,U21,U22,U23",TMC5160A-TA-T,TRINAMIC Motion Control GmbH,TMC5160A-TA-T,C516354,https://www.lcsc.com/product-detail/C516354.html,PASS
+U24,74LVC1G08,Texas Instruments,SN74LVC1G08DBVR,C7666,https://www.lcsc.com/product-detail/C7666.html,PASS
+U25,74LVC1G04,Texas Instruments,SN74LVC1G04DBVR,C7827,https://www.lcsc.com/product-detail/C7827.html,PASS
+"U26,U36",LM74502DDFR,Texas Instruments,LM74502DDFR,C3236215,https://www.lcsc.com/product-detail/C3236215.html,PASS
+"U27,U28",UCC27524D,Texas Instruments,UCC27524DR,C465729,https://www.lcsc.com/product-detail/C465729.html,PASS
+"U29,U30,U31",74LVC32APW,Nexperia,"74LVC32APW,118",C6087,https://www.lcsc.com/product-detail/C6087.html,PASS
+"U32,U33",MAX31856MUD+T,Analog Devices Inc./Maxim Integrated,MAX31856MUD+T,C2653162,https://www.lcsc.com/product-detail/C2653162.html,PASS
+U34,74AHCT1G125,Texas Instruments,SN74AHCT1G125DBVR,C7484,https://www.lcsc.com/product-detail/C7484.html,PASS
+U35,TCAN1044VDRQ1,Texas Instruments,TCAN1044VDRQ1,C1852061,https://www.lcsc.com/product-detail/C1852061.html,PASS
+"U37,U41,U42",USBLC6-2SC6,TECH PUBLIC,USBLC6-2SC6,C2827654,https://www.lcsc.com/product-detail/C2827654.html,PASS
+"U38,U39",FSUSB42MUX,onsemi,FSUSB42MUX,C11355,https://www.lcsc.com/product-detail/C11355.html,PASS
+U40,USB2514B-AEZC,Microchip Tech,USB2514B-AEZC-TR,C16251,https://www.lcsc.com/product-detail/C16251.html,PASS
+"U43,U44,U45",TPD4E05U06DQAR,Texas Instruments,TPD4E05U06DQAR,C138714,https://www.lcsc.com/product-detail/C138714.html,PASS
+Y1,25MHz 10pF 3225,YXC Crystal Oscillators,X322525MMB4SI,C70582,https://www.lcsc.com/product-detail/C70582.html,PASS
+Y2,24MHz 12pF 3225,YXC Crystal Oscillators,X322524MOB4SI,C70590,https://www.lcsc.com/product-detail/C70590.html,PASS
