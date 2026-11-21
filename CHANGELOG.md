@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-22: Phase 1 step 0: no-API architecture
+- Synced `pcb-review-assistant-prompt.md` (22 Nov 02:00, "NO ANTHROPIC API"): the app makes no LLM calls and exposes its tools as a remote MCP server (custom connector) at `review.zdime.in/mcp`. The web UI has a findings feed instead of a chat.
+- `CLAUDE.md`: new LLM-architecture section (mcp service, bearer tokens, tool envelope, feed vs audit log); outbound traffic only to Cloudflare; Cloudflare Access must exclude `/mcp`.
+- `docs/DEPLOYMENT.md`: `/mcp` ingress; the tunnel moves forward to the end of Phase 1.
+
 ## 2026-11-22: Phase 0 review fixes
 - §1 now covers the V3IN diode-OR (+5V/D17 and VBUS_C/D18 → TPS62933), the brake clamp (BRAKE_ACTIVE → U11.55) and +24V_IO (probe supply). Found that the e-stop pull-up R270 is on +24V, not +24V_IO (KO-14).
 - KO-03 is now cited (CM5 datasheet p. 20, 600 mA total) and marked as a likely FAIL of CM5-09.

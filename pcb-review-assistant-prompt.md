@@ -2,7 +2,9 @@
 
 > How to use: create an empty repo, unzip `Printer-Mainboard-latest-26-11-21.zip` (the full 123 MB package) into `design-source/` **without changing its folder layout**, open Claude Code in the repo, switch to **plan mode**, and paste everything below the line.
 
-> **Latest update (22 Nov, 01:45):** added a "UI layout" section (main review screen and simulation screen). Domain decided: **zdime.in** is active on Cloudflare (free plan, registered at Wix), hostname `review.zdime.in`.
+> **Latest update (22 Nov, 02:00): NO ANTHROPIC API.** The app never calls an LLM itself. It exposes its tools as a **remote MCP server (custom connector)**. The professor, and I, chat in our **own Claude app**, which calls those tools. The web UI keeps the viewer, dashboard, simulation screen, reports and review workflow, but has no built-in chat. See the new "LLM architecture" section. This overrides every earlier mention of the Anthropic API, chat panels and `ANTHROPIC_API_KEY`.
+>
+> **Earlier update (22 Nov, 01:45):** added a "UI layout" section (main review screen and simulation screen). Domain decided: **zdime.in** is active on Cloudflare (free plan, registered at Wix), hostname `review.zdime.in`.
 >
 > **Earlier update (22 Nov, 00:10):** the full package now includes 76 datasheets with `INDEX.csv`, the CM5 datasheet, STM32 pin data, `Board-Stackup.md` and the original scripts. The datasheet downloader is no longer needed. Impedance is still blocked until the fab stackup is chosen.
 >
@@ -18,7 +20,30 @@
 
 ---
 
-You are building **PCB Review Assistant**: a hosted web app that helps an electronics professor review my 8-layer KiCad board faster. He chats with it, uploads images, asks it to simulate and verify circuits, and gets a report after every verification.
+You are building **PCB Review Assistant**: a hosted web app plus a remote MCP server that help an electronics professor review my 8-layer KiCad board faster. He chats with **his own Claude**, which uses this tool through a custom connector. He uploads images, asks Claude to simulate and verify circuits, and gets a report after every verification. The web app shows the viewer, dashboard, simulations and reports.
+
+## LLM architecture: no API, remote MCP connector
+- **The app makes no LLM calls.** No Anthropic SDK, no API key, no local model. Everything the app does itself is deterministic.
+- **Remote MCP server** at `https://review.zdime.in/mcp`, using the Streamable HTTP transport and the official MCP Python SDK. It runs as an `mcp` compose service behind the same Cloudflare Tunnel, on port 443 (custom connectors can't use other ports). Claude reaches it from Anthropic's cloud, so it must be publicly reachable through the tunnel.
+- **Auth for the MCP endpoint:** a long random bearer token per user (me, the professor), sent as a fixed request header, which the custom-connector setup supports. Tokens are stored hashed, can be revoked from an admin page, and every call is logged with the user and tool. OAuth is optional later. **Cloudflare Access must not cover `/mcp`** (Claude's servers can't pass an email login); it may still cover the web UI.
+- **Tools** (typed inputs and outputs, each result carrying its evidence labels and a deep link into the web UI):
+  - `design_overview`, `get_block`, `get_component(refdes)`, `get_net(name)`, `trace_path(from,to)`;
+  - `search_docs(query, refdes?)`, returning chunks with file, page and INDEX.csv match type;
+  - `list_checks(filter)`, `get_check(id)`, `run_check(id)`;
+  - `run_erc`, `run_drc`;
+  - `propose_sim(request)`, which returns an editable scenario spec and does **not** run it; then `run_sim(spec_id)`;
+  - `match_image_labels(refdes[], part_numbers[], net_labels[])`, which Claude calls after reading an uploaded image itself, and which returns the matched design region and a confidence score;
+  - `get_report(id)`, `create_report(...)`;
+  - `record_finding(check_id, verdict, note)`, which saves the professor's accept, reject or comment decision, attributed to his token.
+- **Tool outputs must be self-explaining**, because the final wording is written by the user's Claude, not by us:
+  - each result includes a `verdict`, an `evidence[]` list with labels (`TOOL-VERIFIED` + run ID / `DATASHEET-CITED` + file/page/match type), and an `explain_to_user` field telling Claude what it may and may not claim (for example "series-level datasheet: don't state the exact part rating");
+  - each result includes a `view_url` (the viewer highlight, the simulation screen or the report).
+  
+  Also set the MCP server `instructions`: label every claim by evidence, never call a check PASS without a tool or citation, mark your own inferences as AI reasoning, and link the report.
+- **The web UI is the record of truth.** Verdicts, findings and reports live in the app's database. A chat transcript is never the record.
+- Keep tool results compact (summaries plus links, with paging), so they fit in a chat context.
+- Licensed content (datasheets, the CM5 PDF): tools return only short cited excerpts, never whole files.
+- Write `docs/CONNECTOR-SETUP.md`: step-by-step for a non-technical user to add the custom connector in the Claude app (name, URL, request header with their token), turn it on in a chat, and test it with "Give me the design overview".
 
 ## Non-negotiable principle: tools verify, the LLM explains
 - Deterministic engines are the source of truth: KiCad netlist/PCB files, kicad-cli ERC/DRC, ngspice, and Python calculators. The LLM (Claude) orchestrates tools, interprets results and explains them. It must never "verify" something only by reasoning.
@@ -53,7 +78,7 @@ How to use these inputs:
 - KiCad: **KiCad 10** `kicad-cli` (required: the `.kicad_pcb` is KiCad 10 format, version 20260206) with the standard symbol and footprint libraries, inside the Docker image, for netlist export, ERC/DRC with JSON output, and SVG/PDF rendering of sheets. Use `kiutils` (or an sexpr parser) for deep reads of `.kicad_sch` and `.kicad_pcb`.
 - Graph: build a **Design Knowledge Graph** (networkx in memory, persisted in Postgres) of components, pins, nets, sheets, power rails, functional blocks and interfaces.
 - RAG: chunk the PDFs (keep the page numbers) and the JSON. Use hybrid retrieval: BM25 plus embeddings (local `fastembed`/bge by default, so there is no extra API key). Attach part-number and refdes metadata to every chunk so a lookup on "U7" pulls in U7's datasheet.
-- LLM: Anthropic API with tool use. Default `claude-sonnet-5-5`, with `claude-opus-5-5` for deep verification runs (configurable). Use vision for image uploads. Stream responses.
+- LLM: **none in the app.** The tools are exposed over a remote MCP server (see "LLM architecture"). Image reading is done by the user's own Claude, which then calls `match_image_labels`.
 - Simulation: **ngspice** (via PySpice or subprocess), with plots in Plotly and matplotlib for the reports.
 - Frontend: Next.js (or React + Vite) and Tailwind. Embed **KiCanvas** (an open-source browser viewer for KiCad files) to show the live schematic and PCB, and highlight the refdes and nets mentioned in chat. Check in Phase 0 that KiCanvas renders these KiCad 10 files. If it doesn't, fall back to SVGs exported by `kicad-cli`, with a clickable refdes overlay.
 - Reports: HTML report → PDF (WeasyPrint or Playwright), stored with full history.
@@ -62,31 +87,31 @@ How to use these inputs:
 ## Deployment & migration (build for this from day one)
 - **Stage 1, now:** run on my Mac (Apple Silicon) with Docker Compose, exposed to the professor through a **Cloudflare Tunnel** (`cloudflared` as its own compose service). Use a **named tunnel** on the hostname **`review.zdime.in`**. The domain zdime.in is active on my Cloudflare account (free plan; registration stays at Wix, nameservers point to Cloudflare). Leave every other zdime.in record alone, and never touch zdime.com.
 - **Stage 2, later:** move to my own Linux server, still exposed **only** through the Cloudflare Tunnel (no VPN, no open inbound ports, no port forwarding). The tunnel moves with the app, so the professor's URL doesn't change. Server: Linux x86_64 (amd64), Intel i9 11th Gen (8 cores / 16 threads), 128 GB RAM, 2 TB SSD, Ubuntu 24.04 LTS (being upgraded from 20.04), Docker + sudo available, always on, outbound HTTPS OK. With that much headroom, let the `worker` run SPICE sweeps and Monte Carlo in parallel (concurrency set via `.env`), and use a higher-quality local embedding model there. Keep the Mac defaults light.
-- Keep the app's own password login on, and document an optional Cloudflare Access (Zero Trust) policy in front of the hostname as a second layer (an email allow-list for me and the professor).
+- Keep the app's own password login on, and document an optional Cloudflare Access (Zero Trust) policy in front of the **web UI paths only** as a second layer (an email allow-list for me and the professor). It must **exclude `/mcp`**, which is protected by its bearer tokens.
 - Portability rules:
   - Compose services: `web` (frontend), `api`, `worker` (sim and verification jobs on a queue), `db` (Postgres + pgvector), `cloudflared` (the only way in from outside; Cloudflare handles HTTPS).
   - All state lives in `./data/` (design files, uploads, reports, model library) plus the Postgres volume. No absolute Mac paths. Config and secrets come from `.env`, with a committed `.env.example`.
   - Images must build for **both arm64 and amd64**. Check in Phase 0 that kicad-cli and ngspice install on both architectures, and report back.
   - Provide `scripts/backup.sh` (pg_dump plus a tar of `./data`), `scripts/restore.sh`, and `scripts/smoke-test.sh` (health checks, one ERC run, one SPICE run on a known circuit, one report generated).
   - Write `docs/MIGRATION.md` with the step-by-step move from Mac to server, including moving the Cloudflare Tunnel so the professor's URL doesn't change.
-- The app needs outbound HTTPS to `api.anthropic.com` (and to Cloudflare for the tunnel). Everything else works offline.
+- The app needs outbound HTTPS only to Cloudflare, for the tunnel. Inbound MCP traffic from Anthropic arrives through the tunnel. No other external services.
 
 ## UI layout (build to this arrangement)
 Plain, flat, readable UI. Light and dark mode. Sentence-case labels. Desktop first, but usable on a tablet.
 
 **Main review screen**
 - **Top bar:** board name and revision, live totals (`pass` / `fail` / `to review` / `blocked` across the 111 checks), and a Reports button.
-- **Left, about 55 % width: chat.** User messages on the right. Each assistant answer shows:
+- **Left, about 55 % width: findings feed** (replaces the chat panel; there is no built-in chat). It lists the latest tool results and findings, newest first, whether they came from the professor's Claude through the connector or from a button in the UI. Each item shows:
   - a verdict badge (Pass / Fail / Needs review / Blocked) and the check ID (for example `CM5-09`);
-  - the answer in plain language;
-  - a list of evidence lines, each with its label badge: `DATASHEET-CITED` (file, page, plus the INDEX.csv match type), `TOOL-VERIFIED` (tool and run ID, clickable), `AI-REASONING` (visibly different, never a pass);
+  - a short summary;
+  - evidence lines, each with its label badge: `DATASHEET-CITED` (file, page, plus the INDEX.csv match type), `TOOL-VERIFIED` (tool and run ID, clickable), and `AI-REASONING` for any note recorded from Claude's reasoning (visibly different, never a pass);
   - Accept / Reject / Comment / Report PDF buttons.
   
-  The composer has an image-upload (paperclip) button and an example placeholder.
-- **Right, top: viewer.** KiCanvas with Schematic / PCB tabs and the current file name. Refdes and nets mentioned in the active answer are highlighted. Clicking a refdes in chat jumps to it.
+  Add a "Run check" button and a search box over parts, nets and checks, so the UI is usable without chat. Add a small "Open in Claude" help link to CONNECTOR-SETUP.
+- **Right, top: viewer.** KiCanvas with Schematic / PCB tabs and the current file name. The refdes and nets in the selected finding, or opened through a tool's `view_url`, are highlighted. Clicking a refdes jumps to it.
 - **Right, bottom: blocks and checks.** One row per functional block, each with its status pill (for example "9 / 9", "2 fail", "14 to review", "Blocked: no stackup"). Clicking a row filters the coverage list.
 
-**Simulation screen** (opens from a chat answer or the run list)
+**Simulation screen** (opens from a tool's `view_url`, a finding or the run list)
 - **Header:** run number, circuit name, overall Pass / Fail badge.
 - **Left column, three cards:**
   - Scenario: input, stimulus and timing, editable **before** the run, with the plain-English request converted into this form for the professor to confirm;
@@ -101,8 +126,8 @@ Plain, flat, readable UI. Light and dark mode. Sentence-case labels. Desktop fir
 
 ## Core features
 1. **Design overview and block map.** On ingest, automatically split the design into functional blocks (power tree, MCU/processor, memory, sensors, comms, connectors, protection, and so on). Each block gets its components, its interfaces to other blocks (shared nets and buses), its power rails, and a "what needs to be verified here" checklist.
-2. **Chat.** The professor asks anything ("what does the U3 block do?", "what's on the 3V3 rail?", "is the I2C pull-up right?"). Answers cite netlist evidence and datasheets, and highlight the parts in KiCanvas.
-3. **Image upload.** When he uploads a screenshot or photo of part of the schematic or PCB, Claude vision extracts the refdes, part numbers, net labels and topology, then **matches them against the knowledge graph**. On a match, the answer comes from the real design data: what the circuit is, how it works, which blocks it interfaces with, and what to verify. On a weak match or none, label the result as image-only interpretation and show the match confidence. If the image isn't from this design (say, a textbook circuit), analyze it generically and offer to simulate it from an extracted netlist that he confirms first.
+2. **Chat, through the user's own Claude.** The professor asks anything ("what does the U3 block do?", "what's on the 3V3 rail?", "is the I2C pull-up right?"). His Claude calls the MCP tools, the answers cite netlist evidence and datasheets, and each result links to the KiCanvas highlight.
+3. **Image upload.** The professor uploads a screenshot or photo into his Claude chat. Claude reads the refdes, part numbers and net labels itself, then calls `match_image_labels`, which **matches them against the knowledge graph**. On a match, the answer comes from the real design data: what the circuit is, how it works, which blocks it interfaces with, and what to verify. On a weak match or none, label the result as image-only interpretation and show the match confidence. If the image isn't from this design (say, a textbook circuit), analyze it generically and offer to simulate it from an extracted netlist that he confirms first.
 4. **Verification engine.** Rules are written declaratively (YAML: id, description, applicable block types, method/tool, pass criteria, severity). Each result is PASS / FAIL / NEEDS-REVIEW with its evidence. Coverage:
    - **ERC / schematic:** kicad-cli ERC, plus custom rules: unconnected or floating inputs, missing decoupling per power pin (against datasheet recommendations), pull-ups and pull-downs on open-drain or reset/boot pins, single-pin nets, voltage-domain mismatches between connected pins, missing ESD/TVS on external connectors, polarity of polarized parts, and power-pin to rail voltage compatibility.
    - **Analog / power SPICE:** extract the subcircuit around the selected refs from the netlist, map parts to models (from a `models/` library, with vendor models preferred), and run scenarios: DC operating point, transient (startup, load step, input step), AC (filter or loop response), parameter sweeps, tolerance/Monte Carlo, and different input voltages or signals. The professor can ask for custom scenarios in plain English. Turn each one into an explicit, editable scenario spec and show it before running.
@@ -120,7 +145,7 @@ Plain, flat, readable UI. Light and dark mode. Sentence-case labels. Desktop fir
 
 ## Phases: stop after each one for my review
 - **Phase 0, discovery (no app code yet):** inventory `design/` and `docs/`; run kicad-cli ERC/DRC once and summarize the output; write the first board summary and block map in `docs-generated/design-overview.md`; list which SPICE models are missing; propose the data schemas. Ask me to confirm the board description.
-- **Phase 1:** ingest pipeline, knowledge graph, RAG, chat with citations, KiCanvas viewer with highlighting. Running locally in Docker Compose.
+- **Phase 1:** ingest pipeline, knowledge graph, document search (RAG) with citations, the **MCP server with the read-only tools** (`design_overview`, `get_block`, `get_component`, `get_net`, `trace_path`, `search_docs`, `list_checks`, `get_check`), token auth, the web UI shell with KiCanvas highlighting and the findings feed, and CONNECTOR-SETUP.md. Running locally in Docker Compose. Test it with the MCP Inspector locally. For a test from my own Claude app, the tunnel and the `review.zdime.in/mcp` route can be pulled forward into this phase.
 - **Phase 2:** verification engine with ERC/schematic rules, the report generator, and mutation tests.
 - **Phase 3:** SPICE simulation, scenario specs and the model library.
 - **Phase 4:** digital/interface checks and the sequencing simulation.
@@ -130,7 +155,7 @@ Plain, flat, readable UI. Light and dark mode. Sentence-case labels. Desktop fir
 
 ## Working rules
 - Keep a `CLAUDE.md` with the architecture, commands and decisions, and update it every phase.
-- Put secrets in `.env` (`ANTHROPIC_API_KEY`, and so on); never commit them.
+- Put secrets in `.env` (DB password, session secret, MCP token pepper and so on); never commit them. There is no Anthropic API key.
 - Commit at each working milestone, and keep a short `CHANGELOG.md` with the newest entries at the top.
 - When a part has no SPICE model, don't fake one silently. Use a behavioral model, flag it in the UI and in the report, and add it to a "models needed" list.
 - Ask me before adding paid services or choices that are hard to reverse.
