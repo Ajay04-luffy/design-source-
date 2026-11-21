@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # End-to-end MCP test with the official MCP Inspector CLI against the running stack.
-# Usage: scripts/mcp-inspector-test.sh [base_url]   (default http://127.0.0.1:8080, the nginx front door)
-# Creates a throwaway token for user "inspector-test" and revokes it at the end.
+# Usage: scripts/mcp-test-inspector.sh [base_url]   (default http://127.0.0.1:8080, the nginx front door)
+# Creates a throwaway token for user "test-inspector" and revokes it at the end.
 set -euo pipefail
 BASE=${1:-http://127.0.0.1:8080}
 URL="$BASE/mcp"
 INSPECTOR="npx -y @modelcontextprotocol/inspector@${INSPECTOR_VERSION:-2.13.0} --cli $URL --transport http"
-TOKEN=$(docker compose exec -T api python -m app.cli token create inspector-test 2>/dev/null | tail -1)
-trap 'docker compose exec -T api python -m app.cli token revoke inspector-test >/dev/null' EXIT INT TERM PIPE
+TOKEN=$(docker compose exec -T api python -m app.cli token create test-inspector 2>/dev/null | tail -1)
+trap 'docker compose exec -T api python -m app.cli token revoke test-inspector >/dev/null' EXIT INT TERM PIPE
 fail=0
 ok() { echo "PASS  $1"; }
 bad() { echo "FAIL  $1"; fail=1; }

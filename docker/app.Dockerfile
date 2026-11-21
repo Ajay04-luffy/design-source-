@@ -4,7 +4,7 @@ ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1
 RUN apt-get update && apt-get install -y --no-install-recommends software-properties-common gpg-agent \
  && add-apt-repository -y ppa:kicad/kicad-10.0-releases && apt-get update \
  && apt-get install -y --no-install-recommends kicad kicad-symbols kicad-footprints ngspice \
-      python3.12 python3.12-venv ca-certificates \
+      python3.12 python3.12-venv ca-certificates poppler-utils \
  && rm -rf /var/lib/apt/lists/*
 # Fresh installs have no global lib tables -> ERC reports every symbol as missing; seed them from the template.
 RUN mkdir -p /root/.config/kicad/10.0 && cp /usr/share/kicad/template/*-lib-table /root/.config/kicad/10.0/

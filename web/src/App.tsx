@@ -120,17 +120,29 @@ function Main({ me, onLogout }: { me: string; onLogout: () => void }) {
   };
 
   const status = overview?.data?.checks_by_status ?? {};
+  const boardFails = (overview?.data?.open_findings ?? []).filter((f: any) => f.scope === "board" && f.verdict === "FAIL");
   return (
     <div className="flex h-screen flex-col">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-zinc-200 px-4 py-2 dark:border-zinc-800">
         <h1 className="font-semibold">Printer mainboard · rev A</h1>
-        <div className="flex gap-3 text-sm" aria-label="Check totals">
-          <span>{status.PASS ?? 0} pass</span>
-          <span className="text-red-700 dark:text-red-400">{status.FAIL ?? 0} fail</span>
-          <span className="text-amber-700 dark:text-amber-400">{status["NEEDS-REVIEW"] ?? 0} to review</span>
+        <div className="flex gap-1.5 text-sm" aria-label="Check totals">
+          <span className="text-zinc-500">Checks:</span>
+          <span>{status.PASS ?? 0} pass</span>/
+          <span className="text-red-700 dark:text-red-400">{status.FAIL ?? 0} fail</span>/
+          <span className="text-amber-700 dark:text-amber-400">{status["NEEDS-REVIEW"] ?? 0} to review</span>/
           <span className="text-violet-700 dark:text-violet-400">{status.BLOCKED ?? 0} blocked</span>
-          <span className="text-zinc-500">of 111 checks</span>
+          <span className="text-zinc-500">(of 111)</span>
         </div>
+        {boardFails.length > 0 && (
+          <div className="flex gap-1.5 text-sm" aria-label="Board-level findings">
+            <span className="text-zinc-500">Board-level:</span>
+            {boardFails.map((f: any) => (
+              <span key={f.id} className="rounded bg-red-100 px-1.5 text-red-800 dark:bg-red-900/50 dark:text-red-300" title={f.short_title}>
+                {f.id} {f.short_title.split(" (")[0]}
+              </span>
+            ))}
+          </div>
+        )}
         <div className="ml-auto flex items-center gap-2 text-sm">
           <button disabled title="Reports arrive in Phase 2" className={btn}>Reports</button>
           <a href="/help/connector" className="text-sky-700 underline dark:text-sky-400">Open in Claude</a>
@@ -296,7 +308,7 @@ function Blocks({ blocks, onCheck, guard }: { blocks: Block[]; onCheck: (id: str
               </td>
               <td className="whitespace-nowrap px-2 text-zinc-500">{b.parts} parts</td>
               <td className="px-3 text-right">
-                <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-xs ${b.pill.includes("fail") ? "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300" : b.pill.startsWith("Blocked") ? "bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300" : "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-300"}`}>
+                <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-xs ${b.pill.includes("failing") ? "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300" : b.pill.includes("blocked") ? "bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300" : "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-300"}`}>
                   {b.pill}
                 </span>
               </td>

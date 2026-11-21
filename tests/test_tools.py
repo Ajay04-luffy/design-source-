@@ -134,6 +134,8 @@ def test_overview_findings_evidence_and_split(tools_db):  # 3
     assert ev["KO-01"] == "TOOL-VERIFIED drc drc-test"
     assert ev["KO-12"].startswith("none")  # README-only finding: no tool run or citation
     assert all(n["evidence"].startswith("TOOL-VERIFIED ingest ") for n in d["notes"])
+    assert next(f for f in d["open_findings"] if f["id"] == "KO-01")["scope"] == "board"
+    assert d["drc"]["verdict"] == "FAIL" and d["erc"]["verdict"] == "NEEDS-REVIEW"  # open link = error; ERC warnings only
 
 
 def test_short_titles_cut_at_word_boundary(tools_db, db):  # 4

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-11-22: Review fixes before professor access
+- **design_overview:**
+  - `view_url` is now the main screen.
+  - The ERC/DRC breakdown classifies each item as needs-attention or known-benign (single labels on connected nets, routing stubs, no-connect parity, cosmetic), at item level where the data allows.
+  - Both variants are shown: project settings beside all checks on. The headline is the needs-attention count: ERC 4 of 336 (project 4/4); DRC 44 of 1,179 (project 16/585).
+  - One evidence line per finding; "15 findings + 4 notes"; `short_title` (100 characters or less, cut at a word boundary); a 12 kB budget, so nothing is trimmed.
+- **Run verdict:** FAIL only when an attention item is an error (e.g. unconnected items). Warnings alone give NEEDS-REVIEW.
+- **Instructions and `explain_to_user`:** an evidence label next to each claim, and "AI reasoning:" before any recommendation or prioritisation.
+- **Feed:**
+  - The latest run per tool and the latest result per check, with counts (re-runs don't duplicate).
+  - Test users (`test-` prefix, and in-process `local`) are hidden, and the existing inspector-test rows were deleted.
+  - Ingest notes are grouped under "Ingest notes (4)": comment only, no accept/reject.
+- **Counts:** the top bar is labelled "Checks: …". Block pills count "N failing findings" or "N checks to review".
+  - KO-01, KO-11 and KO-12 are board-level: shown once, in the top bar, not in block pills.
+- **PDF text:** pages with run-together words are re-extracted with `pdftotext -layout` (39 pages). Glued chunks went from 61 to 0. RAG eval unchanged: core 30/30, owner 4/5.
+- 88 tests.
+
 ## 2026-11-22: Phase 1 step 9: Cloudflare tunnel live
 - Named tunnel `pcb-review`, plus one CNAME, `review.zdime.in`. Ingress: `^/mcp(/.)?$` → mcp, the rest → web. `cert.pem` was deleted after routing; the tunnel runs on its credentials file.
 - Verified publicly:

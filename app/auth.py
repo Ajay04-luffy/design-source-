@@ -15,6 +15,13 @@ from app.core.models import AuthFailure, McpToken, WebUser
 _ph = PasswordHasher()
 
 
+TEST_PREFIX = "test-"  # reserved for test tooling (scripts/mcp-inspector-test.sh, scripts/ui-e2e.sh): hidden from the feed
+
+
+def is_test_user(name):
+    return (name or "").startswith(TEST_PREFIX) or name == "local"  # "local" = in-process calls without HTTP auth
+
+
 def _pepper():
     p = os.environ.get("MCP_TOKEN_PEPPER", "")
     if len(p) < 32:

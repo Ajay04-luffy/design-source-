@@ -83,8 +83,10 @@ def checks_mentioning(s, ref, value):
     return out
 
 
-def findings_touching(s, refs=(), nets=()):
+def findings_touching(s, refs=(), nets=(), include_board=True):
     fs = s.scalars(select(Finding).where(Finding.status != "SUPERSEDED")).all()
+    if not include_board:
+        fs = [f for f in fs if f.scope != "board"]
     return [f for f in fs if set(refs) & set(f.refs or []) or set(nets) & set(f.nets or [])]
 
 
@@ -104,11 +106,23 @@ def run_view(r):
                                 for t, d in sorted(x["by_type"].items(), key=lambda kv: -kv[1]["attention"])]}
                 for g, x in v.items() if isinstance(x, dict) and "by_type" in x}
     sm = r.summary
-    return {"run_id": r.id, "finished_at": r.finished_at, "needs_attention": sm["needs_attention"], "total": sm["total"],
+    return {"run_id": r.id, "finished_at": r.finished_at, "verdict": run_verdict(sm),
+            "needs_attention": sm["needs_attention"], "total": sm["total"],
             "project_settings": {"needs_attention": sm["project"]["needs_attention"], "total": sm["project"]["total"],
                                  **{g: {"total": x["total"], "needs_attention": x["needs_attention"]}
                                     for g, x in sm["project"].items() if isinstance(x, dict) and "by_type" in x}},
             "all_checks_on": variant(sm["all_checks"])}
+
+
+def run_verdict(summary):
+    """FAIL only when an item needing attention is an error (e.g. unconnected items); warnings alone need review."""
+    if not summary or "all_checks" not in summary:
+        return "INFO"
+    att = [d for g in summary["all_checks"].values() if isinstance(g, dict) and "by_type" in g
+           for d in g["by_type"].values() if d["attention"]]
+    if any(d["severity"] == "error" for d in att):
+        return "FAIL"
+    return "NEEDS-REVIEW" if att else "PASS"
 
 
 def run_line(kind, r):
@@ -137,7 +151,7 @@ def design_overview(s):
 
     def row(f):
         fe = finding_evidence(s, f)
-        return {"id": f.id, "verdict": f.verdict, "severity": f.severity, "check_id": f.check_id,
+        return {"id": f.id, "verdict": f.verdict, "severity": f.severity, "check_id": f.check_id, "scope": f.scope,
                 "short_title": short_title(f.title), "evidence": ev_line(fe[0]) if fe else "none (no tool run or citation yet)"}
     data = {
         "board": {"title": b["title"], "status": b["status"], "size_mm": b["outline_mm"], "copper_layers": len(b["layers"]),

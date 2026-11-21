@@ -66,3 +66,14 @@ def test_drc_both_variants(ingested, db):
     assert bt["track_dangling"]["capped"] and bt["track_dangling"]["attention"] == 0
     assert bt["track_not_centered_on_via"]["attention"] == 23
     assert sm["needs_attention"] == 44 and sm["total"] == 1179
+
+
+def test_run_verdict_fail_only_for_errors():
+    from app.services import run_verdict
+    def sm(*types):  # types: (severity, attention)
+        return {"all_checks": {"violations": {"by_type": {f"t{i}": {"severity": sev, "attention": a}
+                                                          for i, (sev, a) in enumerate(types)}}}}
+    assert run_verdict(sm(("error", 16), ("warning", 3))) == "FAIL"        # e.g. unconnected items
+    assert run_verdict(sm(("warning", 4), ("warning", 0))) == "NEEDS-REVIEW"  # e.g. ERC lib_symbol_mismatch only
+    assert run_verdict(sm(("error", 0), ("warning", 0))) == "PASS"
+    assert run_verdict({"note": "old format"}) == "INFO"

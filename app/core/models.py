@@ -121,6 +121,7 @@ class Finding(Base):
     evidence: Mapped[list] = mapped_column(JSON, default=list)
     refs: Mapped[list] = mapped_column(JSON, default=list)
     nets: Mapped[list] = mapped_column(JSON, default=list)
+    scope: Mapped[str] = mapped_column(String(8), default="parts")  # parts | board (shown once at board level)
     note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 

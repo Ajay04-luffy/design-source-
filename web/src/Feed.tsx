@@ -10,13 +10,29 @@ export default function Feed({ items, onSelect, selected, reload }: {
   selected: string | null;
   reload: () => void;
 }) {
+  const notes = items.filter((i) => i.kind === "note");
+  const rest = items.filter((i) => i.kind !== "note");
   return (
     <ol className="space-y-2">
-      {items.map((i) => (
+      {rest.map((i) => (
         <li key={`${i.kind}:${i.id}:${i.at}`}>
           {i.kind === "lookup" ? <Lookup i={i} /> : <Card i={i} active={selected === i.target} onSelect={onSelect} reload={reload} />}
         </li>
       ))}
+      {notes.length > 0 && (
+        <li>
+          <details className="rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+            <summary className="cursor-pointer text-zinc-600 dark:text-zinc-400">Ingest notes ({notes.length})</summary>
+            <ol className="mt-2 space-y-2">
+              {notes.map((i) => (
+                <li key={i.id}>
+                  <Card i={i} active={selected === i.target} onSelect={onSelect} reload={reload} />
+                </li>
+              ))}
+            </ol>
+          </details>
+        </li>
+      )}
       {!items.length && <li className="text-sm text-zinc-500">Nothing in the feed yet.</li>}
     </ol>
   );
@@ -84,7 +100,10 @@ function Card({ i, active, onSelect, reload }: { i: FeedItem; active: boolean; o
       <header className="flex items-start gap-2">
         <VerdictBadge v={i.verdict} />
         {i.check_id && <span className="shrink-0 font-mono text-xs text-zinc-500">{i.check_id}</span>}
-        <span className="font-mono text-xs text-zinc-400">{i.kind === "finding" ? i.id : i.kind === "tool_run" ? "run" : "check"}</span>
+        <span className="font-mono text-xs text-zinc-400">
+          {i.kind === "finding" || i.kind === "note" ? i.id : i.kind === "tool_run" ? "run" : "check"}
+          {i.scope === "board" ? " · board-level" : ""}
+        </span>
         {i.status && i.status !== "OPEN" && <span className="text-xs text-zinc-500">· {i.status.toLowerCase()}</span>}
         <span className="ml-auto shrink-0 text-xs text-zinc-400">
           {i.user ? `${i.user} · ` : ""}
@@ -124,7 +143,7 @@ function Card({ i, active, onSelect, reload }: { i: FeedItem; active: boolean; o
             Show in viewer
           </button>
         )}
-        {i.target && (
+        {i.target && i.kind !== "note" && (
           <>
             <button onClick={() => act("accept")} className="rounded border border-zinc-300 px-2 py-0.5 hover:bg-emerald-50 dark:border-zinc-700 dark:hover:bg-emerald-950">
               Accept
@@ -132,14 +151,18 @@ function Card({ i, active, onSelect, reload }: { i: FeedItem; active: boolean; o
             <button onClick={() => act("reject")} className="rounded border border-zinc-300 px-2 py-0.5 hover:bg-red-50 dark:border-zinc-700 dark:hover:bg-red-950">
               Reject
             </button>
-            <button onClick={() => setOpen(!open)} className="rounded border border-zinc-300 px-2 py-0.5 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
-              Comment
-            </button>
           </>
         )}
-        <button disabled title="Reports arrive in Phase 2" className="rounded border border-zinc-200 px-2 py-0.5 text-zinc-400 dark:border-zinc-800">
-          Report PDF
-        </button>
+        {i.target && (
+          <button onClick={() => setOpen(!open)} className="rounded border border-zinc-300 px-2 py-0.5 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+            Comment
+          </button>
+        )}
+        {i.kind !== "note" && (
+          <button disabled title="Reports arrive in Phase 2" className="rounded border border-zinc-200 px-2 py-0.5 text-zinc-400 dark:border-zinc-800">
+            Report PDF
+          </button>
+        )}
         {err && <span className="text-red-600">{err}</span>}
       </footer>
       {open && (

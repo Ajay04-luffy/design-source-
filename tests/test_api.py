@@ -47,7 +47,11 @@ def test_blocks_and_overview(client):
     login(client)
     blocks = client.get("/api/blocks").json()
     assert len(blocks) == 12 and {b["key"] for b in blocks} >= {"power", "cm5", "drv"}
-    assert next(b for b in blocks if b["key"] == "drvpwr")["pill"] == "1 fail"  # KO-15 on U13
+    pill = {b["key"]: b["pill"] for b in blocks}
+    assert pill["drvpwr"] == "1 failing finding"      # KO-15 on U13
+    assert pill["power"] == "1 failing finding"       # KO-15 on U7-U9; KO-01 (board-level) not counted
+    assert pill["mcu"] == "9 checks to review"        # KO-01's open link at U11 is shown once, board-wide
+    assert pill["cm5"] == "1 of 12 checks blocked"    # CM5-12 needs the stackup
     assert client.get("/api/overview").json()["data"]["counts"]["parts"] == 1179
 
 
@@ -116,6 +120,35 @@ def test_feed_collapses_reruns(client):  # 6
     with session() as s:
         s.execute(delete(CheckResult))
         s.execute(delete(ToolRun).where(ToolRun.id.in_(["drc-a", "drc-b"])))
+
+
+def test_feed_hides_test_users(client):
+    from app.core.db import session
+    from app.core.models import CheckResult, ToolRun
+    login(client)
+    with session() as s:
+        s.add(CheckResult(check_id="PWR-02", verdict="NEEDS-REVIEW", summary="t", evidence=[], user="test-inspector", via="mcp"))
+        s.add(ToolRun(id="erc-testuser", kind="erc", args=[], status="done", user="test-e2e", summary={}))
+        s.add(AuditLog(user="test-inspector", tool="get_net", args={}, verdict="INFO"))
+        s.add(AuditLog(user="local", tool="get_net", args={}, verdict="INFO"))
+    feed = client.get("/api/feed", params={"lookups": True}).json()
+    assert not [i for i in feed if (i.get("user") or "").startswith("test-") or i.get("user") == "local"]
+    with session() as s:
+        s.execute(delete(CheckResult).where(CheckResult.user == "test-inspector"))
+        s.execute(delete(ToolRun).where(ToolRun.id == "erc-testuser"))
+        s.execute(delete(AuditLog).where(AuditLog.user.in_(["test-inspector", "local"])))
+
+
+def test_notes_are_comment_only(client):
+    login(client)
+    feed = client.get("/api/feed").json()
+    notes = [i for i in feed if i["kind"] == "note"]
+    assert len(notes) == 4 and all(i["severity"] == "info" for i in notes)
+    target = notes[0]["target"]
+    assert client.post(f"/api/review/{target}", json={"action": "accept"}).status_code == 422
+    assert client.post(f"/api/review/{target}", json={"action": "comment", "comment": "ok"}).status_code == 200
+    ko1 = next(i for i in feed if i["id"] == "KO-01")
+    assert ko1["kind"] == "finding" and ko1["scope"] == "board"
 
 
 def test_run_jobs_dedupe(client):

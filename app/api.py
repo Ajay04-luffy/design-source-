@@ -118,16 +118,21 @@ def overview(u=Depends(user), s=Depends(db)):
     return services.design_overview(s)
 
 
+def plural(n, word):
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
 def block_pill(checks, findings):
+    """Pills count findings when any fail (board-level findings excluded), otherwise checks; always with units."""
     st = [c.status for c in checks]
     fails = sum(f.verdict == "FAIL" and f.status == "OPEN" for f in findings)
     if fails:
-        return f"{fails} fail"
+        return f"{plural(fails, 'failing finding')}"
     if "BLOCKED" in st:
-        return f"Blocked: {st.count('BLOCKED')} of {len(st)}"
+        return f"{st.count('BLOCKED')} of {plural(len(st), 'check')} blocked"
     if st and all(x == "PASS" for x in st):
-        return f"{len(st)} / {len(st)}"
-    return f"{st.count('NEEDS-REVIEW')} to review"
+        return f"{len(st)} / {len(st)} checks pass"
+    return f"{plural(st.count('NEEDS-REVIEW'), 'check')} to review"
 
 
 @app.get("/api/blocks")
@@ -136,7 +141,7 @@ def blocks(u=Depends(user), s=Depends(db)):
     out = []
     for b in s.scalars(select(Block).where(Block.version_id == v.id).order_by(Block.no)):
         checks = s.scalars(select(Check).where(Check.id.in_(b.check_ids))).all()
-        fs = services.findings_touching(s, refs=b.refs)
+        fs = services.findings_touching(s, refs=b.refs, include_board=False)  # KO-01 etc. are shown once, board-wide
         out.append({"key": b.key, "no": b.no, "title": b.title, "type": b.generic_type, "parts": len(b.refs),
                     "rails": b.rails, "checks": len(checks),
                     "status": {k: sum(c.status == k for c in checks) for k in ("PASS", "FAIL", "NEEDS-REVIEW", "BLOCKED")},
@@ -242,13 +247,16 @@ def reviews_for(s, targets):
 def feed(lookups: bool = False, limit: int = 100, u=Depends(user), s=Depends(db)):
     items = []
     for f in s.scalars(select(Finding).where(Finding.status != "SUPERSEDED")):
-        items.append({"kind": "finding", "target": f"finding:{f.id}", "id": f.id, "verdict": f.verdict, "severity": f.severity,
+        items.append({"kind": "note" if f.severity == "info" else "finding", "scope": f.scope,
+                      "target": f"finding:{f.id}", "id": f.id, "verdict": f.verdict, "severity": f.severity,
                       "status": f.status, "check_id": f.check_id, "title": f.title, "note": f.note, "source": f.source,
                       "evidence": [e.model_dump(exclude_none=True) for e in services.finding_evidence(s, f)],
                       "refs": f.refs, "nets": f.nets, "user": None, "at": f.created_at})
     # one item per check (its latest result) and per tool (its latest finished run): re-runs update, never duplicate
     latest_cr, n_cr = {}, {}
     for r in s.scalars(select(CheckResult).order_by(CheckResult.at.desc())):
+        if auth.is_test_user(r.user):
+            continue
         n_cr[r.check_id] = n_cr.get(r.check_id, 0) + 1
         latest_cr.setdefault(r.check_id, r)
     for r in latest_cr.values():
@@ -256,28 +264,29 @@ def feed(lookups: bool = False, limit: int = 100, u=Depends(user), s=Depends(db)
                       "check_id": r.check_id, "title": r.summary, "evidence": r.evidence, "refs": [], "nets": [],
                       "user": r.user, "via": r.via, "at": r.at, "runs": n_cr[r.check_id]})
     for kind in ("erc", "drc"):
-        runs = s.scalars(select(ToolRun).where(ToolRun.kind == kind).order_by(ToolRun.created_at.desc())).all()
+        runs = [t for t in s.scalars(select(ToolRun).where(ToolRun.kind == kind).order_by(ToolRun.created_at.desc()))
+                if not auth.is_test_user(t.user)]
         done = [t for t in runs if t.status == "done"]
         show = [t for t in runs if t.status in ("queued", "running") and (not done or t.created_at > done[0].created_at)]
         show += done[:1]
         for t in show:
             fin = t.status == "done"
             items.append({"kind": "tool_run", "target": f"tool_run:{t.id}", "id": t.id,
-                          "verdict": ("FAIL" if t.summary.get("needs_attention") else "PASS") if fin and "all_checks" in t.summary
-                          else "INFO" if fin else "NEEDS-REVIEW",
+                          "verdict": services.run_verdict(t.summary) if fin else "NEEDS-REVIEW",
                           "title": services.run_line(kind, t) if fin else f"{kind.upper()} {t.status}",
                           "evidence": [{"label": "TOOL-VERIFIED", "tool": kind, "run_id": t.id}] if fin else [],
                           "detail": services.run_view(t) if fin else None, "refs": [], "nets": [], "user": t.user,
                           "at": t.finished_at or t.created_at, "runs": len(done)})
     if lookups:
-        for a in s.scalars(select(AuditLog).where(AuditLog.tool.in_(LOOKUP_TOOLS)).order_by(AuditLog.at.desc()).limit(limit)):
+        for a in s.scalars(select(AuditLog).where(AuditLog.tool.in_(LOOKUP_TOOLS), ~AuditLog.user.startswith(auth.TEST_PREFIX),
+                                                  AuditLog.user != "local").order_by(AuditLog.at.desc()).limit(limit)):
             items.append({"kind": "lookup", "target": None, "id": a.id, "verdict": a.verdict, "title": f"{a.tool}({a.args})",
                           "evidence": [], "refs": [], "nets": [], "user": a.user, "at": a.at})
     items.sort(key=lambda i: i["at"] or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
     items = items[:limit]
     rv = reviews_for(s, [i["target"] for i in items if i["target"]])
     for i in items:
-        i["reviews"] = rv.get(i["target"], [])
+        i["reviews"] = [r for r in rv.get(i["target"], []) if not auth.is_test_user(r["user"])]
     return items
 
 
@@ -295,6 +304,8 @@ def review(target: str, body: Review, u=Depends(user), s=Depends(db)):
         raise HTTPException(404, f"unknown feed item {target}")
     if body.action not in ("accept", "reject", "comment") or (body.action == "comment" and not (body.comment or "").strip()):
         raise HTTPException(422, "action must be accept, reject or comment (comment needs text)")
+    if kind == "finding" and exists.severity == "info" and body.action != "comment":
+        raise HTTPException(422, "ingest notes are informational: comment only, no accept/reject")
     s.add(ReviewAction(target=target, user=u, action=body.action, comment=(body.comment or "").strip()[:2000] or None))
     if kind == "finding" and body.action in ("accept", "reject"):
         exists.status = "ACCEPTED" if body.action == "accept" else "REJECTED"

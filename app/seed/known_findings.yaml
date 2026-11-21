@@ -3,6 +3,7 @@
 #                 {label: DATASHEET-CITED, file, page, match: exact|series, excerpt}
 # Tool evidence without a finished run is dropped at read time, never shown as verified.
 - id: KO-01
+  scope: board
   title: 16 open links on the board (CM5/USB/HDMI/CSI/DSI corner, CM5_3V3 at J57.78, TH3, BRK_12V, +5V at D78)
   severity: high
   verdict: FAIL
@@ -83,6 +84,7 @@
   evidence:
     - {label: TOOL-VERIFIED, tool: ingest, excerpt: "INDEX.csv: 3 rows MISSING"}
 - id: KO-11
+  scope: board
   check_id: CM5-12
   title: No stackup in the board file, so impedance numbers are BLOCKED until data/stackup.yaml exists
   severity: medium
@@ -90,6 +92,7 @@
   evidence:
     - {label: TOOL-VERIFIED, tool: ingest, excerpt: "hw/v2/mainboard.kicad_pcb has no (stackup ...) section"}
 - id: KO-12
+  scope: board
   title: Fast pairs (USB/HDMI/CSI/DSI) are routed as separate tracks; length matching not done
   severity: medium
   verdict: NEEDS-REVIEW

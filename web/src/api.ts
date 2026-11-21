@@ -21,7 +21,8 @@ export type Envelope = {
 };
 
 export type FeedItem = {
-  kind: "finding" | "check_result" | "tool_run" | "lookup";
+  kind: "finding" | "note" | "check_result" | "tool_run" | "lookup";
+  scope?: "parts" | "board";
   target: string | null;
   id: string;
   verdict: Verdict;

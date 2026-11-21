@@ -2,9 +2,9 @@ async page => {
   const out = {};
   await page.setViewportSize({ width: 1500, height: 950 });
   await page.goto('http://127.0.0.1:8080/');
-  await page.waitForFunction(() => document.querySelector('#name') || /of 111 checks/.test(document.body.innerText));
+  await page.waitForFunction(() => document.querySelector('#name') || /to review/.test(document.body.innerText));
   if (await page.locator('#name').count()) {
-    await page.fill('#name', 'e2e'); await page.fill('#pw', process.env.E2E_PASSWORD);
+    await page.fill('#name', 'test-e2e'); await page.fill('#pw', process.env.E2E_PASSWORD);
     await page.getByRole('button', { name: 'Log in' }).click();
   }
   await page.waitForFunction(() => /[1-9][0-9]* to review/.test(document.body.innerText)); await page.waitForSelector('article');

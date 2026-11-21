@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 
 from pypdf import PdfReader
 from sqlalchemy import delete
@@ -39,11 +40,36 @@ def windows(text):
         i += CHUNK - OVERLAP
 
 
-def pdf_pages(path):
+GLUED = re.compile(r"[A-Za-z]{20,}")  # 20+ letters without a space: words run together by the text layer
+
+
+def glued(text):
+    return len(GLUED.findall(text))
+
+
+def pdftotext_page(path, n):
     try:
-        return [(p.extract_text() or "") for p in PdfReader(path).pages]
+        return subprocess.run(["pdftotext", "-f", str(n), "-l", str(n), "-layout", path, "-"],
+                              capture_output=True, text=True, timeout=60).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def pdf_pages(path, stats=None):
+    """pypdf per page; pages where words run together (3+ glued tokens) are re-extracted with pdftotext -layout,
+    and the version with fewer glued tokens is kept."""
+    try:
+        pages = [(p.extract_text() or "") for p in PdfReader(path).pages]
     except Exception:  # corrupt/encrypted PDF: indexed as no searchable text, never silently dropped
         return []
+    for i, t in enumerate(pages):
+        if glued(t) >= 3:
+            alt = pdftotext_page(path, i + 1)
+            if alt.strip() and glued(alt) < glued(t):
+                pages[i] = alt
+                if stats is not None:
+                    stats["reextracted"] = stats.get("reextracted", 0) + 1
+    return pages
 
 
 def match_of(check):
@@ -102,6 +128,7 @@ def ingest_docs(root, embed_batch=64, only=None):
     """only: optional set of document files or MPNs (MISSING rows have no file) to index; used by tests."""
     from app.core.rag import embedder  # lazy: model load is slow
     model = embedder()
+    stats = {}
     with session() as s:
         s.execute(delete(Chunk))
         s.execute(delete(Document))
@@ -114,7 +141,7 @@ def ingest_docs(root, embed_batch=64, only=None):
             rows = []
             if src and src[0] == "pdf":
                 doc.sha256 = sha256(src[1])
-                pages = pdf_pages(src[1])
+                pages = pdf_pages(src[1], stats)
                 doc.pages = len(pages)
                 if not pages or sum(len(p.strip()) for p in pages) / len(pages) < MIN_CHARS_PER_PAGE:
                     doc.text_status = "no_searchable_text"
@@ -136,3 +163,4 @@ def ingest_docs(root, embed_batch=64, only=None):
                 s.add_all(Chunk(document_id=doc.id, page=p, text=t, refs=refs, mpns=mpns, embedding=v.tolist())
                           for (p, t, refs, mpns), v in zip(batch, vecs))
             s.flush()
+    return stats

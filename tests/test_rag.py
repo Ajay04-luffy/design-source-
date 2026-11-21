@@ -44,3 +44,17 @@ def test_unrelated_query_finds_crystal(corpus, db):
 
 def test_tokens_keep_part_numbers():
     assert "tps54560" in rag.tokens("TPS54560 input") and "1.8" in rag.tokens("1.8 V")
+
+
+def test_glued_text_detection_and_reextraction():
+    import os
+    from app.core.db import DESIGN_SOURCE
+    from app.ingest import docs
+    assert docs.glued("Veryhighvoltagesurgecapabilities and modernelectronicswherespaceislimited ok") == 2
+    assert docs.glued("Supply voltage for motor and bridge VVS 10 55 V") == 0
+    path = os.path.join(DESIGN_SOURCE, "docs/datasheets/F15_SMD1206P020TF_C20984.pdf")
+    stats = {}
+    pages = docs.pdf_pages(path, stats)
+    assert stats.get("reextracted", 0) >= 1                 # pypdf glues this sheet's words; pdftotext fixes them
+    assert all(docs.glued(p) < 3 for p in pages)
+    assert "where space is limited" in " ".join(" ".join(p.split()) for p in pages)

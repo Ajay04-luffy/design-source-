@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Browser check of the web UI against the running stack (needs playwright-cli: npm i -g @playwright/cli).
-# Creates a throwaway web user "e2e", runs tests/e2e/ui-check.js, deletes the user. Screenshots: /tmp/pcbr-ui-*.png
+# Creates a throwaway web user "test-e2e", runs tests/e2e/ui-check.js, deletes the user. Screenshots: /tmp/pcbr-ui-*.png
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export E2E_PASSWORD=$(openssl rand -hex 12)
-docker compose exec -T -e PCBR_PASSWORD="$E2E_PASSWORD" api python -m app.cli user create e2e >/dev/null
+docker compose exec -T -e PCBR_PASSWORD="$E2E_PASSWORD" api python -m app.cli user create test-e2e >/dev/null
 # the check runs inside playwright-cli's background process, which doesn't see this shell's env: inline the password
 check=$(mktemp "${TMPDIR:-/tmp}/ui-check.XXXXXX")
 sed "s/process.env.E2E_PASSWORD/'$E2E_PASSWORD'/" tests/e2e/ui-check.js > "$check"
-trap 'rm -f "$check"; docker compose exec -T api python -m app.cli user delete e2e >/dev/null; playwright-cli close >/dev/null 2>&1 || true' EXIT INT TERM
+trap 'rm -f "$check"; docker compose exec -T api python -m app.cli user delete test-e2e >/dev/null; playwright-cli close >/dev/null 2>&1 || true' EXIT INT TERM
 playwright-cli delete-data >/dev/null 2>&1 || true   # start logged out (closes the browser, so before open)
 playwright-cli open >/dev/null
 if ! out=$(playwright-cli --raw run-code --filename="$check" 2>&1); then echo "$out" | tail -20; exit 1; fi
