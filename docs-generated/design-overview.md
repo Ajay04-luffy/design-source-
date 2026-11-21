@@ -118,8 +118,20 @@ Some rows say `PWR-*`, `MSC-*` and so on. That means the exact check ID is assig
 
 - **KiCanvas** (kicanvas.org build): it **renders the KiCad 10 board and the schematic sheets**, tested headless with a screenshot. It logs 179 parser warnings for the new KiCad 10 zone `placement` token and skips that token, which has no visible effect. **Decision: use KiCanvas.** kicad-cli SVG export is kept only for reports.
 - **Native tools:** kicad-cli 10.0.8 and ngspice-47 on the Mac. ERC takes about 6 s and DRC with parity about 45 s.
-- **Docker images (registry and Launchpad check):**
+- **Docker images (TOOL-VERIFIED: `docker buildx`, Docker Desktop 29.9.3 on an Apple Silicon Mac):**
   - The official `kicad/kicad:10.0.8` image is **amd64 only**, so it is not usable on Apple Silicon without emulation.
-  - The `ppa:kicad/kicad-10.0-releases` PPA publishes 10.0.8 for **noble (24.04) on both arm64 and amd64**.
-  - **Decision: base image `ubuntu:24.04` + the KiCad PPA + `ngspice` (universe).**
-  - Still to do: confirm with a `docker buildx` build on both platforms, once Docker Desktop is installed.
+  - **Decision: base image `ubuntu:24.04` + `ppa:kicad/kicad-10.0-releases` + `ngspice` (universe).** Probe: `docker/phase0-archtest/Dockerfile`.
+  - Results on both platforms:
+
+    | | linux/arm64 (native) | linux/amd64 (emulated) |
+    |---|---|---|
+    | kicad-cli | 10.0.8 | 10.0.8 |
+    | ngspice | 42 | 42 |
+    | ERC on the design | 4 lib_symbol_mismatch (same as the Mac) | same |
+    | DRC + parity | 268 / 16 unconnected / 301 parity (same as the Mac) | same |
+    | RC low-pass corner (1 kΩ, 1 µF) | 159.15 Hz (theory: 159.15 Hz) | same |
+  - Two lessons for the real image:
+    1. There is no `kicad-cli` package in the PPA. Install `kicad` (headless use works) plus `kicad-symbols` and `kicad-footprints`.
+    2. A fresh install has no global library tables, and ERC then reports 3,340 bogus missing-library errors. Copy `/usr/share/kicad/template/*-lib-table` into `~/.config/kicad/10.0/`.
+  - In batch mode, ngspice needs `.control … .endc` for `meas`. A bare `.meas` with no `.save` reports "no data saved".
+  - The container has ngspice 42 and the Mac has 47. The app records the ngspice version on every ToolRun.

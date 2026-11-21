@@ -29,7 +29,9 @@ docker buildx build --platform linux/arm64,linux/amd64 docker/phase0-archtest
 ```
 
 ## Decisions
-- **Base image: `ubuntu:24.04` + `ppa:kicad/kicad-10.0-releases`.** The official `kicad/kicad:10.x` image is amd64 only, while the PPA ships 10.0.8 for arm64 and amd64.
+- **Base image: `ubuntu:24.04` + `ppa:kicad/kicad-10.0-releases` + the `kicad` package.** There is no separate kicad-cli package. The official `kicad/kicad:10.x` image is amd64 only. Verified on arm64 and amd64: ERC, DRC and SPICE results match the Mac.
+- **Seed the global lib tables in the image** (`cp /usr/share/kicad/template/*-lib-table ~/.config/kicad/10.0/`). Without them ERC reports thousands of bogus library errors.
+- **For ngspice batch measurements, use a `.control` block.** The container has ngspice 42 and the Mac has 47, so the version is recorded per run.
 - **Viewer: KiCanvas.** It renders these KiCad 10 files. It warns about the unknown zone `placement` token but carries on. kicad-cli SVG export is used for reports only.
 - **DRC parity** runs from a temporary side-by-side copy, because the schematic and board live in different folders by design.
 - **The board path recorded in `schematic-reference.json` (`hw/v2/fallback/best16.*`) maps to `hw/v2/mainboard.*`.** The md5s are identical.
