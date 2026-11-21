@@ -6,17 +6,16 @@ Status: **planned, not set up.** The tunnel is built in Phase 7, or earlier only
 
 | Item | Value |
 |---|---|
-| Domain | `zdime.in`. Registered at Wix; DNS is moving to Cloudflare (free plan) |
+| Domain | `zdime.in`. **Active on Cloudflare** (free plan); registration stays at Wix, nameservers point to Cloudflare |
 | App hostname | `review.zdime.in` |
 | Tunnel type | **Named** Cloudflare Tunnel, so the URL stays the same across restarts and survives the move from the Mac to the server |
 | Ingress | `cloudflared` compose service → `http://web:<port>`. No inbound ports and no port forwarding. Cloudflare terminates HTTPS |
 | Auth | The app's own password login, always on. An optional second layer is a Cloudflare Access (Zero Trust) email allow-list for the owner and the professor |
 
-## Prerequisites (owner, before the tunnel step)
+## Rules
 
-1. Add `zdime.in` to Cloudflare (free plan). Cloudflare imports the existing DNS records.
-2. **Before switching nameservers**, check that the import copied every record Wix currently serves: the site's A/CNAME records, MX and the email TXT records (SPF/DKIM), and any verification TXT records. Anything missing stops working once the nameservers move.
-3. At Wix (Domains → zdime.in → Advanced → Name servers), replace the Wix nameservers with the two that Cloudflare assigns. Wait until Cloudflare shows the zone as **Active**.
+- Touch only the `review` record, which the tunnel creates. **Leave every other zdime.in record alone.**
+- **Never touch zdime.com.**
 
 ## Setup (Phase 7)
 

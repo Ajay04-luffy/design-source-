@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-22: Prompt update
+- Updated `pcb-review-assistant-prompt.md`: added the UI layout section; zdime.in is now active on Cloudflare.
+- `docs/DEPLOYMENT.md`: the zone is active, so the nameserver prerequisites were removed. Added the rules (only the `review` record; never touch zdime.com).
+
 ## 2026-11-22: Deployment hostname
 - Planned public hostname `review.zdime.in`, a named Cloudflare Tunnel on `zdime.in` (DNS moving from Wix to Cloudflare free). Recorded in `docs/DEPLOYMENT.md`; setup is deferred to Phase 7.
 

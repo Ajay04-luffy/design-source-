@@ -35,5 +35,6 @@ docker buildx build --platform linux/arm64,linux/amd64 docker/phase0-archtest
 - **Viewer: KiCanvas.** It renders these KiCad 10 files. It warns about the unknown zone `placement` token but carries on. kicad-cli SVG export is used for reports only.
 - **DRC parity** runs from a temporary side-by-side copy, because the schematic and board live in different folders by design.
 - **The board path recorded in `schematic-reference.json` (`hw/v2/fallback/best16.*`) maps to `hw/v2/mainboard.*`.** The md5s are identical.
-- **Public hostname: `review.zdime.in`.** It uses a named Cloudflare Tunnel on the domain `zdime.in`, which is registered at Wix with DNS moving to Cloudflare's free plan. The tunnel is set up in Phase 7, or earlier only if the user asks for early access. See `docs/DEPLOYMENT.md`.
+- **Public hostname: `review.zdime.in`.** It uses a named Cloudflare Tunnel on the domain `zdime.in`, which is active on Cloudflare's free plan (registered at Wix). Only the `review` record may be touched; leave other zdime.in records alone, and never touch zdime.com. The tunnel is set up in Phase 7, or earlier only if the user asks for early access. See `docs/DEPLOYMENT.md`.
+- **UI layout** is specified in the prompt's "UI layout" section: the main review screen (chat on the left, KiCanvas top right, blocks and checks bottom right) and the simulation screen. Build to it.
 - **Licensed files** (`hw/ref/*` and the datasheets) are never served raw. Only cited excerpts are shown, behind login.

@@ -2,7 +2,9 @@
 
 > How to use: create an empty repo, unzip `Printer-Mainboard-latest-26-11-21.zip` (the full 123 MB package) into `design-source/` **without changing its folder layout**, open Claude Code in the repo, switch to **plan mode**, and paste everything below the line.
 
-> **Latest update (22 Nov, 00:10):** the full package now includes 76 datasheets with `INDEX.csv`, the CM5 datasheet, STM32 pin data, `Board-Stackup.md` and the original scripts. The datasheet downloader is no longer needed. Impedance is still blocked until the fab stackup is chosen.
+> **Latest update (22 Nov, 01:45):** added a "UI layout" section (main review screen and simulation screen). Domain decided: **zdime.in** is active on Cloudflare (free plan, registered at Wix), hostname `review.zdime.in`.
+>
+> **Earlier update (22 Nov, 00:10):** the full package now includes 76 datasheets with `INDEX.csv`, the CM5 datasheet, STM32 pin data, `Board-Stackup.md` and the original scripts. The datasheet downloader is no longer needed. Impedance is still blocked until the fab stackup is chosen.
 >
 > **Earlier update (21 Nov, 23:55):** Inputs section rewritten for the real design package (3D-printer mainboard, KiCad 10). KiCad 10 is now required. Added a datasheet downloader, a missing-stackup rule, and the use of the 111 existing validation checks as the verification checklist.
 >
@@ -58,7 +60,7 @@ How to use these inputs:
 - Deploy: Docker Compose only (no serverless). Password login is always on, since the design is confidential. HTTPS. See "Deployment & migration".
 
 ## Deployment & migration (build for this from day one)
-- **Stage 1, now:** run on my Mac (Apple Silicon) with Docker Compose, exposed to the professor through a **Cloudflare Tunnel** (`cloudflared` as its own compose service). Use a named tunnel on a stable hostname if I have a domain on Cloudflare; otherwise use a quick tunnel and tell me the URL changes on every restart.
+- **Stage 1, now:** run on my Mac (Apple Silicon) with Docker Compose, exposed to the professor through a **Cloudflare Tunnel** (`cloudflared` as its own compose service). Use a **named tunnel** on the hostname **`review.zdime.in`**. The domain zdime.in is active on my Cloudflare account (free plan; registration stays at Wix, nameservers point to Cloudflare). Leave every other zdime.in record alone, and never touch zdime.com.
 - **Stage 2, later:** move to my own Linux server, still exposed **only** through the Cloudflare Tunnel (no VPN, no open inbound ports, no port forwarding). The tunnel moves with the app, so the professor's URL doesn't change. Server: Linux x86_64 (amd64), Intel i9 11th Gen (8 cores / 16 threads), 128 GB RAM, 2 TB SSD, Ubuntu 24.04 LTS (being upgraded from 20.04), Docker + sudo available, always on, outbound HTTPS OK. With that much headroom, let the `worker` run SPICE sweeps and Monte Carlo in parallel (concurrency set via `.env`), and use a higher-quality local embedding model there. Keep the Mac defaults light.
 - Keep the app's own password login on, and document an optional Cloudflare Access (Zero Trust) policy in front of the hostname as a second layer (an email allow-list for me and the professor).
 - Portability rules:
@@ -68,6 +70,34 @@ How to use these inputs:
   - Provide `scripts/backup.sh` (pg_dump plus a tar of `./data`), `scripts/restore.sh`, and `scripts/smoke-test.sh` (health checks, one ERC run, one SPICE run on a known circuit, one report generated).
   - Write `docs/MIGRATION.md` with the step-by-step move from Mac to server, including moving the Cloudflare Tunnel so the professor's URL doesn't change.
 - The app needs outbound HTTPS to `api.anthropic.com` (and to Cloudflare for the tunnel). Everything else works offline.
+
+## UI layout (build to this arrangement)
+Plain, flat, readable UI. Light and dark mode. Sentence-case labels. Desktop first, but usable on a tablet.
+
+**Main review screen**
+- **Top bar:** board name and revision, live totals (`pass` / `fail` / `to review` / `blocked` across the 111 checks), and a Reports button.
+- **Left, about 55 % width: chat.** User messages on the right. Each assistant answer shows:
+  - a verdict badge (Pass / Fail / Needs review / Blocked) and the check ID (for example `CM5-09`);
+  - the answer in plain language;
+  - a list of evidence lines, each with its label badge: `DATASHEET-CITED` (file, page, plus the INDEX.csv match type), `TOOL-VERIFIED` (tool and run ID, clickable), `AI-REASONING` (visibly different, never a pass);
+  - Accept / Reject / Comment / Report PDF buttons.
+  
+  The composer has an image-upload (paperclip) button and an example placeholder.
+- **Right, top: viewer.** KiCanvas with Schematic / PCB tabs and the current file name. Refdes and nets mentioned in the active answer are highlighted. Clicking a refdes in chat jumps to it.
+- **Right, bottom: blocks and checks.** One row per functional block, each with its status pill (for example "9 / 9", "2 fail", "14 to review", "Blocked: no stackup"). Clicking a row filters the coverage list.
+
+**Simulation screen** (opens from a chat answer or the run list)
+- **Header:** run number, circuit name, overall Pass / Fail badge.
+- **Left column, three cards:**
+  - Scenario: input, stimulus and timing, editable **before** the run, with the plain-English request converted into this form for the professor to confirm;
+  - Pass criteria: each limit against the measured value;
+  - Models used: a `Vendor` badge or a `Behavioral` warning badge per model.
+- **Right: interactive plot** (Plotly): voltage and current against time, limit lines drawn as red dashed lines, zoom and hover readout. Under it, a "How it was tested" line (simulator, step size, stimulus). Buttons: Run again, Sweep a parameter, Report PDF.
+
+**Other screens:**
+- Reports list, with filters by check ID, block and date.
+- Image analysis: the uploaded image beside the matched schematic region, with the match confidence.
+- Coverage dashboard: a grid of all 111 checks by status, filterable by block and status.
 
 ## Core features
 1. **Design overview and block map.** On ingest, automatically split the design into functional blocks (power tree, MCU/processor, memory, sensors, comms, connectors, protection, and so on). Each block gets its components, its interfaces to other blocks (shared nets and buses), its power rails, and a "what needs to be verified here" checklist.
