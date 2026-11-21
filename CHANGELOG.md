@@ -1,0 +1,7 @@
+# Changelog
+
+## 2026-11-22: Phase 0 discovery
+- Added the ingest cross-validation (`scripts/phase0/inventory.py`). All sources agree, except that erc.rpt is absent and the board path was renamed.
+- Ran ERC (4 lib_symbol_mismatch warnings) and DRC (16 unconnected, 268 dangling-track/via warnings, 301 benign parity warnings).
+- Wrote `docs-generated/design-overview.md` (board summary, block map, pre-loaded findings), `spice-models-needed.md` and `data-schemas.md`.
+- KiCanvas renders the KiCad 10 files. The base image will be ubuntu:24.04 + the KiCad 10 PPA (the official image is amd64 only).

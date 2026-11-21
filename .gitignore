@@ -8,3 +8,5 @@ __pycache__/
 .venv/
 .DS_Store
 __MACOSX/
+*.kicad_prl
+.playwright-cli/

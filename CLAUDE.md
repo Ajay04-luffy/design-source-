@@ -1,0 +1,36 @@
+# PCB Review Assistant
+
+A web app that helps a professor review the rev A 3D-printer mainboard (in `design-source/`). The full spec is in `pcb-review-assistant-prompt.md`.
+
+## Core rule
+Tools verify, and the LLM explains. Every claim carries one of three labels:
+- **TOOL-VERIFIED**, with a run ID
+- **DATASHEET-CITED**, with file, page and the exact/series match
+- **AI-REASONING**, which never counts as a PASS
+
+Never guess part values, pins or nets.
+
+## Layout (Phase 0)
+- `design-source/` holds the design inputs. It is read-only, so don't reorganise it. The schematic is in `hw/mainboard/` and the board in `hw/v2/`.
+- `scripts/phase0/inventory.py` cross-validates the sources (md5, refs, pins, nets, PCB pads, datasheets, sourcing) and asserts the known counts.
+- `scripts/phase0/blockmap.py` derives the block map from the reference circuits plus the nets.
+- `docs-generated/` holds the Phase 0 outputs: design-overview, spice-models-needed and data-schemas.
+- `docker/phase0-archtest/` is a throwaway arm64/amd64 probe for kicad-cli and ngspice.
+- `data/` (gitignored) holds all runtime state. The Phase 0 runs are in `data/phase0/`.
+
+## Commands
+```sh
+python3 scripts/phase0/inventory.py                      # writes data/phase0/inventory.json
+python3 scripts/phase0/blockmap.py > data/phase0/blockmap.md
+kicad-cli sch erc --format json --severity-all -o data/phase0/erc.json design-source/hw/mainboard/mainboard.kicad_sch
+# parity needs the schematic beside the board: copy hw/mainboard/* + hw/v2/mainboard.* into one temp dir
+kicad-cli pcb drc --format json --severity-all --schematic-parity -o data/phase0/drc_parity.json <tmp>/mainboard.kicad_pcb
+docker buildx build --platform linux/arm64,linux/amd64 docker/phase0-archtest
+```
+
+## Decisions
+- **Base image: `ubuntu:24.04` + `ppa:kicad/kicad-10.0-releases`.** The official `kicad/kicad:10.x` image is amd64 only, while the PPA ships 10.0.8 for arm64 and amd64.
+- **Viewer: KiCanvas.** It renders these KiCad 10 files. It warns about the unknown zone `placement` token but carries on. kicad-cli SVG export is used for reports only.
+- **DRC parity** runs from a temporary side-by-side copy, because the schematic and board live in different folders by design.
+- **The board path recorded in `schematic-reference.json` (`hw/v2/fallback/best16.*`) maps to `hw/v2/mainboard.*`.** The md5s are identical.
+- **Licensed files** (`hw/ref/*` and the datasheets) are never served raw. Only cited excerpts are shown, behind login.
