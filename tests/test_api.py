@@ -96,6 +96,28 @@ def test_feed_review_and_run_check(client):
         s.execute(delete(ReviewAction))
 
 
+def test_feed_collapses_reruns(client):  # 6
+    from datetime import datetime, timedelta, timezone
+    from app.core.db import session
+    from app.core.models import CheckResult, ToolRun
+    login(client)
+    client.post("/api/checks/PWR-01/run")
+    client.post("/api/checks/PWR-01/run")
+    now = datetime.now(timezone.utc)
+    with session() as s:
+        for i, rid in enumerate(("drc-a", "drc-b")):
+            s.add(ToolRun(id=rid, kind="drc", args=[], status="done", finished_at=now + timedelta(seconds=i),
+                          summary={"note": "old format"}))
+    feed = client.get("/api/feed").json()
+    pwr = [i for i in feed if i["kind"] == "check_result" and i["id"] == "PWR-01"]
+    drc = [i for i in feed if i["kind"] == "tool_run" and i["id"].startswith("drc-")]
+    assert len(pwr) == 1 and pwr[0]["runs"] == 2
+    assert [i["id"] for i in drc] == ["drc-b"] and drc[0]["runs"] == 2
+    with session() as s:
+        s.execute(delete(CheckResult))
+        s.execute(delete(ToolRun).where(ToolRun.id.in_(["drc-a", "drc-b"])))
+
+
 def test_run_jobs_dedupe(client):
     login(client)
     first = client.post("/api/runs/erc").json()

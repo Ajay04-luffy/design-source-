@@ -38,6 +38,18 @@ export type FeedItem = {
   via?: string;
   at: string;
   reviews: { user: string; action: string; comment?: string; at: string }[];
+  runs?: number;
+  detail?: RunView | null;
+};
+
+export type TypeRow = { type: string; count: number | string; attention: number; benign: number; why: string };
+export type RunView = {
+  run_id: string;
+  needs_attention: number;
+  total: number;
+  project_settings: { needs_attention: number; total: number };
+  all_checks_on: Record<string, { total: number; needs_attention: number; benign: number; by_type: TypeRow[] }>;
+  note?: string;
 };
 
 export class Unauthorized extends Error {}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FeedItem, post } from "./api";
+import { FeedItem, post, RunView } from "./api";
 import { EvidenceLine, VerdictBadge } from "./Badges";
 
 const when = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
@@ -19,6 +19,37 @@ export default function Feed({ items, onSelect, selected, reload }: {
       ))}
       {!items.length && <li className="text-sm text-zinc-500">Nothing in the feed yet.</li>}
     </ol>
+  );
+}
+
+function RunBreakdown({ r }: { r: RunView }) {
+  return (
+    <details className="mt-2 text-xs">
+      <summary className="cursor-pointer text-zinc-600 dark:text-zinc-400">
+        Breakdown: {r.needs_attention} need attention of {r.total} (all checks on) · project settings:{" "}
+        {r.project_settings.needs_attention} of {r.project_settings.total}
+      </summary>
+      {Object.entries(r.all_checks_on).map(([group, g]) => (
+        <table key={group} className="mt-2 w-full">
+          <caption className="text-left font-medium">
+            {group}: {g.needs_attention} need attention, {g.benign} known-benign, {g.total} total
+          </caption>
+          <thead className="text-left text-zinc-500">
+            <tr><th className="font-normal">Type</th><th className="font-normal">Count</th><th className="font-normal">Attention</th><th className="font-normal">Why</th></tr>
+          </thead>
+          <tbody>
+            {[...g.by_type].sort((a, b) => b.attention - a.attention).map((t) => (
+              <tr key={t.type} className={t.attention ? "text-red-700 dark:text-red-400" : "text-zinc-500"}>
+                <td className="pr-2 font-mono">{t.type}</td>
+                <td className="pr-2">{t.count}</td>
+                <td className="pr-2">{t.attention}</td>
+                <td>{t.why}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ))}
+    </details>
   );
 }
 
@@ -62,6 +93,12 @@ function Card({ i, active, onSelect, reload }: { i: FeedItem; active: boolean; o
       </header>
       <p className="mt-1.5">{i.title}</p>
       {i.note && <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">{i.note}</p>}
+      {i.detail && i.detail.all_checks_on && <RunBreakdown r={i.detail} />}
+      {(i.runs ?? 0) > 1 && (
+        <p className="mt-1 text-xs text-zinc-500">
+          Latest of {i.runs} {i.kind === "tool_run" ? "runs" : "results"}; earlier ones are kept in the history.
+        </p>
+      )}
       {i.evidence.length > 0 ? (
         <ul className="mt-2 space-y-1">
           {i.evidence.map((e, n) => (

@@ -13,8 +13,8 @@ from starlette.middleware.sessions import SessionMiddleware
 from app import auth, services
 from app.core.db import DATA_DIR, SessionLocal, init_db
 from app.core.evidence import cap
-from app.core.models import (AuditLog, Block, Check, CheckResult, Component, Finding, Job, Net, Pin, ReviewAction,
-                             ToolRun)
+from app.core.models import (AuditLog, Block, Check, CheckResult, Component, Finding, Net, Pin, ReviewAction, ToolRun)
+from app.worker import enqueue_once
 
 DOCS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs")
 LOOKUP_TOOLS = ("design_overview", "get_block", "get_component", "get_net", "trace_path", "search_docs", "list_checks")
@@ -246,17 +246,29 @@ def feed(lookups: bool = False, limit: int = 100, u=Depends(user), s=Depends(db)
                       "status": f.status, "check_id": f.check_id, "title": f.title, "note": f.note, "source": f.source,
                       "evidence": [e.model_dump(exclude_none=True) for e in services.finding_evidence(s, f)],
                       "refs": f.refs, "nets": f.nets, "user": None, "at": f.created_at})
-    for r in s.scalars(select(CheckResult).order_by(CheckResult.at.desc()).limit(limit)):
+    # one item per check (its latest result) and per tool (its latest finished run): re-runs update, never duplicate
+    latest_cr, n_cr = {}, {}
+    for r in s.scalars(select(CheckResult).order_by(CheckResult.at.desc())):
+        n_cr[r.check_id] = n_cr.get(r.check_id, 0) + 1
+        latest_cr.setdefault(r.check_id, r)
+    for r in latest_cr.values():
         items.append({"kind": "check_result", "target": f"check_result:{r.id}", "id": r.check_id, "verdict": r.verdict,
                       "check_id": r.check_id, "title": r.summary, "evidence": r.evidence, "refs": [], "nets": [],
-                      "user": r.user, "via": r.via, "at": r.at})
-    for t in s.scalars(select(ToolRun).where(ToolRun.kind.in_(["erc", "drc"])).order_by(ToolRun.created_at.desc()).limit(20)):
-        summ = t.summary or {}
-        title = (f"{t.kind.upper()} ({t.status}): " + ", ".join(f"{g} {v['total']}" for g, v in summ.items()
-                                                                if isinstance(v, dict) and "total" in v)) if t.status == "done" else f"{t.kind.upper()} {t.status}"
-        items.append({"kind": "tool_run", "target": f"tool_run:{t.id}", "id": t.id, "verdict": "INFO" if t.status == "done" else "NEEDS-REVIEW",
-                      "title": title, "evidence": [{"label": "TOOL-VERIFIED", "tool": t.kind, "run_id": t.id}] if t.status == "done" else [],
-                      "detail": summ, "refs": [], "nets": [], "user": t.user, "at": t.finished_at or t.created_at})
+                      "user": r.user, "via": r.via, "at": r.at, "runs": n_cr[r.check_id]})
+    for kind in ("erc", "drc"):
+        runs = s.scalars(select(ToolRun).where(ToolRun.kind == kind).order_by(ToolRun.created_at.desc())).all()
+        done = [t for t in runs if t.status == "done"]
+        show = [t for t in runs if t.status in ("queued", "running") and (not done or t.created_at > done[0].created_at)]
+        show += done[:1]
+        for t in show:
+            fin = t.status == "done"
+            items.append({"kind": "tool_run", "target": f"tool_run:{t.id}", "id": t.id,
+                          "verdict": ("FAIL" if t.summary.get("needs_attention") else "PASS") if fin and "all_checks" in t.summary
+                          else "INFO" if fin else "NEEDS-REVIEW",
+                          "title": services.run_line(kind, t) if fin else f"{kind.upper()} {t.status}",
+                          "evidence": [{"label": "TOOL-VERIFIED", "tool": kind, "run_id": t.id}] if fin else [],
+                          "detail": services.run_view(t) if fin else None, "refs": [], "nets": [], "user": t.user,
+                          "at": t.finished_at or t.created_at, "runs": len(done)})
     if lookups:
         for a in s.scalars(select(AuditLog).where(AuditLog.tool.in_(LOOKUP_TOOLS)).order_by(AuditLog.at.desc()).limit(limit)):
             items.append({"kind": "lookup", "target": None, "id": a.id, "verdict": a.verdict, "title": f"{a.tool}({a.args})",
@@ -293,10 +305,7 @@ def review(target: str, body: Review, u=Depends(user), s=Depends(db)):
 def start_run(kind: str, u=Depends(user), s=Depends(db)):
     if kind not in ("erc", "drc"):
         raise HTTPException(404)
-    busy = s.scalar(select(func.count()).select_from(Job).where(Job.kind == kind, Job.status.in_(["queued", "running"])))
-    if busy:
+    job = enqueue_once(s, kind, user=u)
+    if job is None:
         return {"queued": False, "detail": f"a {kind.upper()} run is already queued or running"}
-    j = Job(kind=kind, payload={"user": u})
-    s.add(j)
-    s.flush()
-    return {"queued": True, "job": j.id}
+    return {"queued": True, "job": job}

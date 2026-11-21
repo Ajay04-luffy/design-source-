@@ -4,18 +4,21 @@ import threading
 import time
 import traceback
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.core.db import init_db, session
 from app.core.models import Job
 
 
-def enqueue(kind, **payload):
-    with session() as s:
-        j = Job(kind=kind, payload=payload)
-        s.add(j)
-        s.flush()
-        return j.id
+def enqueue_once(s, kind, **payload):
+    """Queue a job unless the same kind is already queued or running. Returns the job id, or None."""
+    busy = s.scalar(select(func.count()).select_from(Job).where(Job.kind == kind, Job.status.in_(["queued", "running"])))
+    if busy:
+        return None
+    j = Job(kind=kind, payload=payload)
+    s.add(j)
+    s.flush()
+    return j.id
 
 
 def claim():
@@ -33,8 +36,9 @@ def execute(kind, payload):
     if kind == "ingest":
         from app.ingest.run import ingest
         ingest(with_docs=payload.get("docs", False))
-        enqueue("erc")
-        enqueue("drc")
+        with session() as s:
+            enqueue_once(s, "erc")
+            enqueue_once(s, "drc")
         return
     raise ValueError(f"unknown job kind {kind}")
 

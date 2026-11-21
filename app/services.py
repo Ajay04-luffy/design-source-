@@ -4,12 +4,13 @@ import re
 from sqlalchemy import func, select
 
 from app.core import graph as kg
-from app.core.evidence import Envelope, Evidence, cap, doc_note, explain, fit, view_url
+from app.core.evidence import Envelope, Evidence, cap, doc_note, ev_line, explain, fit, short_title, view_url
 from app.core.models import (Block, Check, CheckResult, Component, DesignVersion, Document, Finding, Net, Pin,
                              ToolRun)
 from app.core.rag import search
 
 _graphs = {}
+OVERVIEW_MAX_BYTES = 12000
 
 
 class NotFound(LookupError):
@@ -49,7 +50,7 @@ def finding_evidence(s, f):
 
 def finding_row(s, f):
     return {"id": f.id, "verdict": f.verdict, "severity": f.severity, "status": f.status, "check_id": f.check_id,
-            "title": f.title, "note": f.note, "evidence": [e.model_dump(exclude_none=True) for e in finding_evidence(s, f)]}
+            "title": f.title, "short_title": short_title(f.title), "note": f.note, "evidence": [e.model_dump(exclude_none=True) for e in finding_evidence(s, f)]}
 
 
 def graph(s, vid):
@@ -89,35 +90,75 @@ def findings_touching(s, refs=(), nets=()):
 
 # ---------------------------------------------------------------- tools
 
+def run_view(r):
+    """Compact ERC/DRC result: needs-attention first, by type with benign counts, both rule variants."""
+    if r is None:
+        return None
+    if "all_checks" not in (r.summary or {}):  # run from before the classification existed
+        return {"run_id": r.id, "note": "old-format run; start a new ERC/DRC run for the breakdown"}
+
+    def variant(v):
+        return {g: {"total": x["total"], "needs_attention": x["needs_attention"], "benign": x["benign"],
+                    "by_type": [{"type": t, "count": (f"≥{d['count']}" if d["capped"] else d["count"]),
+                                 "attention": d["attention"], "benign": d["benign"], "why": d["reason"]}
+                                for t, d in sorted(x["by_type"].items(), key=lambda kv: -kv[1]["attention"])]}
+                for g, x in v.items() if isinstance(x, dict) and "by_type" in x}
+    sm = r.summary
+    return {"run_id": r.id, "finished_at": r.finished_at, "needs_attention": sm["needs_attention"], "total": sm["total"],
+            "project_settings": {"needs_attention": sm["project"]["needs_attention"], "total": sm["project"]["total"],
+                                 **{g: {"total": x["total"], "needs_attention": x["needs_attention"]}
+                                    for g, x in sm["project"].items() if isinstance(x, dict) and "by_type" in x}},
+            "all_checks_on": variant(sm["all_checks"])}
+
+
+def run_line(kind, r):
+    if r is None:
+        return f"{kind.upper()}: not run yet"
+    if "all_checks" not in (r.summary or {}):
+        return f"{kind.upper()}: old-format run {r.id}"
+    sm = r.summary
+    return (f"{kind.upper()}: {sm['needs_attention']} need attention of {sm['total']} reported with all checks on "
+            f"(project settings: {sm['project']['needs_attention']} of {sm['project']['total']})")
+
+
 def design_overview(s):
     v = active_version(s)
     b = v.board
     blocks = s.scalars(select(Block).where(Block.version_id == v.id).order_by(Block.no)).all()
     status = dict(s.execute(select(Check.status, func.count()).group_by(Check.status)).all())
     open_f = s.scalars(select(Finding).where(Finding.status == "OPEN")).all()
+    findings = sorted((f for f in open_f if f.severity != "info"), key=lambda f: f.id)
+    notes = sorted((f for f in open_f if f.severity == "info"), key=lambda f: f.id)
     erc, drc = latest_run(s, "erc"), latest_run(s, "drc")
     ev = [e for e in (tool_ev(s, "ingest", f"parsed {v.counts['parts']} parts, {v.counts['connected_nets']} connected nets, "
                                            f"{v.counts['footprints']} footprints"),
-                      erc and tool_ev(s, "erc", f"ERC (all checks on): {erc.summary['violations']['total']} violations"),
-                      drc and tool_ev(s, "drc", f"DRC (all checks on): {drc.summary['violations']['total']} violations, "
-                                                f"{drc.summary['unconnected']['total']} unconnected, {drc.summary['parity']['total']} parity")) if e]
+                      erc and tool_ev(s, "erc", run_line("erc", erc)),
+                      drc and tool_ev(s, "drc", run_line("drc", drc))) if e]
+
+    def row(f):
+        fe = finding_evidence(s, f)
+        return {"id": f.id, "verdict": f.verdict, "severity": f.severity, "check_id": f.check_id,
+                "short_title": short_title(f.title), "evidence": ev_line(fe[0]) if fe else "none (no tool run or citation yet)"}
     data = {
         "board": {"title": b["title"], "status": b["status"], "size_mm": b["outline_mm"], "copper_layers": len(b["layers"]),
-                  "layers": b["layers"], "thickness_mm": b["thickness_mm"], "has_stackup": b["has_stackup"],
-                  "open_links": len(b["open_links"])},
+                  "thickness_mm": b["thickness_mm"], "has_stackup": b["has_stackup"], "open_links": len(b["open_links"])},
         "counts": v.counts, "design_version": v.id,
-        "blocks": [{"key": x.key, "title": x.title, "parts": len(x.refs), "rails": len(x.rails), "checks": len(x.check_ids)} for x in blocks],
+        "blocks": [{"key": x.key, "title": x.title, "parts": len(x.refs), "checks": len(x.check_ids)} for x in blocks],
         "checks_by_status": status,
-        "open_findings": [{"id": f.id, "verdict": f.verdict, "severity": f.severity, "check_id": f.check_id, "title": cap(f.title, 140)}
-                          for f in sorted(open_f, key=lambda f: (f.source != "preloaded", f.id))],
-        "erc": erc and {"run_id": erc.id, "total": erc.summary["violations"]["total"]},
-        "drc": drc and {"run_id": drc.id, "violations": drc.summary["violations"]["total"],
-                        "unconnected": drc.summary["unconnected"]["total"], "parity": drc.summary["parity"]["total"]},
+        "open_findings": [row(f) for f in findings],
+        "notes": [row(f) for f in notes],
+        "erc": run_view(erc), "drc": run_view(drc),
     }
-    extra = [] if b["has_stackup"] else ["The board has no stackup data: impedance results are BLOCKED; don't estimate them."]
-    return fit(Envelope(verdict="INFO", summary=f"{b['title']}: {v.counts['parts']} parts, {len(blocks)} blocks, "
-                                                 f"{len(open_f)} open findings, {status.get('NEEDS-REVIEW', 0)} checks to review",
-                        data=data, evidence=ev, explain_to_user=explain(ev, extra=extra), view_url=view_url()))
+    extra = ["ERC/DRC: lead with needs_attention; 'benign' items are classified per the Phase 0 review "
+             "(e.g. single-use labels on connected nets, routing stubs, no-connect parity, cosmetic silkscreen)."]
+    if not b["has_stackup"]:
+        extra.append("The board has no stackup data: impedance results are BLOCKED; don't estimate them.")
+    summary = (f"{b['title']}: {v.counts['parts']} parts, {len(blocks)} blocks, {len(findings)} open findings + "
+               f"{len(notes)} notes, {status.get('NEEDS-REVIEW', 0)} checks to review. "
+               + "; ".join(run_line(k, r) for k, r in (("erc", erc), ("drc", drc))))
+    # the "start here" call carries the ERC/DRC breakdown and every open finding: a larger, still chat-sized budget
+    return fit(Envelope(verdict="INFO", summary=summary, data=data, evidence=ev,
+                        explain_to_user=explain(ev, extra=extra), view_url=view_url()), max_bytes=OVERVIEW_MAX_BYTES)
 
 
 def get_block(s, key):
@@ -138,7 +179,7 @@ def get_block(s, key):
             "rails": b.rails, "interfaces": [{"block": o, "nets": ns} for o, ns in b.interfaces.items()],
             # ids only: the full text of any check is one get_check call away, and the list must not be trimmed
             "checks": [{"id": c.id, "type": c.type, "status": c.status} for c in checks],
-            "findings": [{"id": f.id, "verdict": f.verdict, "title": cap(f.title, 140)} for f in fs]}
+            "findings": [{"id": f.id, "verdict": f.verdict, "short_title": short_title(f.title)} for f in fs]}
     return fit(Envelope(verdict="INFO", summary=f"Block {key} ({b.title}): {len(b.refs)} parts, {len(b.rails)} rails, "
                                                  f"{len(checks)} checks, {len(fs)} findings",
                         data=data, evidence=[e for e in ev if e], explain_to_user=explain([e for e in ev if e]),

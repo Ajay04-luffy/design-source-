@@ -49,14 +49,34 @@ class Envelope(BaseModel):
 
 
 def cap(text, n=EXCERPT_MAX):
+    """At most n characters, cut at a word boundary when one is reasonably close (never mid-word if avoidable)."""
     text = " ".join((text or "").split())
-    return text if len(text) <= n else text[: n - 1] + "…"
+    if len(text) <= n:
+        return text
+    cut = text[: n - 1]
+    sp = cut.rfind(" ")
+    if sp >= n * 0.6:
+        cut = cut[:sp].rstrip(" ,;:-(")
+    return cut + "…"
+
+
+def short_title(text, n=100):
+    return cap(text, n)
+
+
+def ev_line(e):
+    """One-line evidence source, e.g. 'TOOL-VERIFIED drc drc-20261122-0102' or 'DATASHEET-CITED file p. 20 (exact)'."""
+    if e.label == "TOOL-VERIFIED":
+        return f"TOOL-VERIFIED {e.tool} {e.run_id}"
+    where = f"p. {e.page}" if e.page else e.section or ""
+    return f"DATASHEET-CITED {e.file} {where}" + (f" ({e.match} match)" if e.match else "")
 
 
 def view_url(refs=(), nets=(), check=None, finding=None):
     q = {k: v for k, v in (("refs", ",".join(refs)), ("nets", ",".join(nets)), ("check", check or ""),
                            ("finding", finding or "")) if v}
-    return f"{os.environ.get('PUBLIC_BASE_URL', 'http://127.0.0.1:8080').rstrip('/')}/view?{urlencode(q)}"
+    base = os.environ.get("PUBLIC_BASE_URL", "http://127.0.0.1:8080").rstrip("/")
+    return f"{base}/view?{urlencode(q)}" if q else f"{base}/"  # nothing to highlight: the main review screen
 
 
 def explain(evidence, doc_notes=(), extra=()):
@@ -70,7 +90,9 @@ def explain(evidence, doc_notes=(), extra=()):
         lines.append("Some citations are series-level datasheets: don't state exact-part ratings from them; say 'series datasheet'.")
     lines.extend(doc_notes)
     lines.extend(extra)
-    lines.append("Label every claim by its evidence (TOOL-VERIFIED / DATASHEET-CITED / AI reasoning) and give the user the view_url.")
+    lines.append("Put an evidence label next to each claim: TOOL-VERIFIED (run_id), DATASHEET-CITED (file, page, match) "
+                 "or AI reasoning. Start any recommendation or prioritisation of your own with 'AI reasoning:'. "
+                 "Give the user the view_url.")
     return " ".join(dict.fromkeys(lines))
 
 

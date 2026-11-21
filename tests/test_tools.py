@@ -20,13 +20,31 @@ def tools_db(ingested):
     from app.core.db import DATA_DIR, session
     from app.ingest.docs import ingest_docs
     ingest_docs(os.path.join(DATA_DIR, "design", ingested[0]), only=DOCS)
-    with session() as s:  # DRC/ERC evidence without the 60 s kicad run (covered in test_kicad_runs)
-        now = datetime.now(timezone.utc)
-        for kind, summ in (("erc", {"violations": {"total": 336}}),
-                           ("drc", {"violations": {"total": 822}, "unconnected": {"total": 16}, "parity": {"total": 341}})):
-            s.merge(ToolRun(id=f"{kind}-test", kind=kind, version_id=ingested[0], args=[], status="done",
-                            summary=summ, finished_at=now))
+    with session() as s:  # DRC/ERC evidence without the 2 min kicad runs (covered in test_kicad_runs)
+        add_fake_run(s, "erc", "erc-test", ingested[0], datetime.now(timezone.utc))
+        add_fake_run(s, "drc", "drc-test", ingested[0], datetime.now(timezone.utc))
     return ingested
+
+
+def item(t, desc, severity="warning", top=None):
+    return {"type": t, "severity": severity, "description": top or t, "items": [{"description": desc}]}
+
+
+def add_fake_run(s, kind, rid, vid, finished):
+    from app.kicad_runs import summarize
+    if kind == "erc":
+        rep = lambda vs: {"sheets": [{"violations": vs}]}
+        project = rep([item("lib_symbol_mismatch", "Symbol U6 [LM393]")])
+        allc = rep([item("lib_symbol_mismatch", "Symbol U6 [LM393]"), item("single_global_label", "Global Label 'V3IN'")])
+    else:
+        rep = lambda vs, unc: {"violations": vs, "unconnected_items": unc, "schematic_parity": []}
+        unc = [item("unconnected_items", "Pad 2 [+5V] of D78 on F.Cu", "error")]
+        project = rep([item("track_dangling", "Track [GND] on F.Cu")], unc)
+        allc = rep([item("track_dangling", "Track [GND] on F.Cu"), item("lib_footprint_mismatch", "Footprint BZ1")], unc)
+    ctx = {"pins": {"V3IN": 5}, "cls": {}}
+    sp, sa = summarize(kind, project, ctx), summarize(kind, allc, ctx)
+    s.merge(ToolRun(id=rid, kind=kind, version_id=vid, args=[], status="done", finished_at=finished,
+                    summary={"project": sp, "all_checks": sa, "needs_attention": sa["needs_attention"], "total": sa["total"]}))
 
 
 def call(name, args=None):
@@ -57,7 +75,7 @@ def test_every_tool_envelope_size_and_no_unbacked_pass(tools_db, name, args):
     assert len(env.model_dump_json()) <= RESULT_MAX_BYTES + 500  # summary note may add a little after trimming
     assert env.verdict != "PASS" or env.evidence
     assert env.view_url.startswith("http") and "/view" in env.view_url
-    assert "Label every claim" in env.explain_to_user
+    assert "evidence label next to each claim" in env.explain_to_user and "AI reasoning:" in env.explain_to_user
     for e in env.evidence:
         assert e.run_id if e.label == "TOOL-VERIFIED" else (e.file and (e.page or e.section))
 
@@ -82,6 +100,70 @@ def test_design_overview(tools_db):
     assert d["counts"]["parts"] == 1179 and d["counts"]["connected_nets"] == 802 and len(d["blocks"]) == 12
     assert d["board"]["has_stackup"] is False and "impedance" in env.explain_to_user
     assert {e.tool for e in env.evidence} == {"ingest", "erc", "drc"}
+    assert "truncated" not in d  # the start-here call keeps every finding and block
+
+
+def test_overview_view_url_is_main_screen(tools_db):  # 1
+    url = call("design_overview").view_url
+    assert url.endswith("/") and "/view?" not in url
+    from app.core.evidence import view_url
+    assert view_url().endswith("/") and view_url(refs=["U10"]).endswith("/view?refs=U10")
+
+
+def test_overview_erc_drc_breakdown(tools_db):  # 2
+    d = call("design_overview").data
+    drc, erc = d["drc"], d["erc"]
+    assert drc["needs_attention"] == 2 and drc["total"] == 3  # BZ1 footprint + 1 open link; the stub is benign
+    assert drc["project_settings"] == {"needs_attention": 1, "total": 2, "violations": {"total": 1, "needs_attention": 0},
+                                       "unconnected": {"total": 1, "needs_attention": 1}, "parity": {"total": 0, "needs_attention": 0}}
+    rows = drc["all_checks_on"]["violations"]["by_type"]
+    assert rows[0]["type"] == "lib_footprint_mismatch" and rows[0]["attention"] == 1  # attention first
+    assert next(r for r in rows if r["type"] == "track_dangling")["benign"] == 1
+    assert erc["needs_attention"] == 1 and erc["all_checks_on"]["violations"]["benign"] == 1
+    assert "DRC: 2 need attention of 3" in call("design_overview").summary
+
+
+def test_overview_findings_evidence_and_split(tools_db):  # 3
+    env = call("design_overview")
+    d = env.data
+    assert len(d["open_findings"]) == 15 and len(d["notes"]) == 4
+    assert "15 open findings + 4 notes" in env.summary
+    ev = {f["id"]: f["evidence"] for f in d["open_findings"]}
+    assert ev["KO-03"] == "DATASHEET-CITED hw/ref/cm5-datasheet.pdf p. 20 (exact match)"
+    assert ev["KO-01"] == "TOOL-VERIFIED drc drc-test"
+    assert ev["KO-12"].startswith("none")  # README-only finding: no tool run or citation
+    assert all(n["evidence"].startswith("TOOL-VERIFIED ingest ") for n in d["notes"])
+
+
+def test_short_titles_cut_at_word_boundary(tools_db, db):  # 4
+    from app.core.evidence import short_title
+    from app.core.models import Finding
+    for f in call("design_overview").data["open_findings"]:
+        full = db.get(Finding, f["id"]).title
+        st = f["short_title"]
+        assert len(st) <= 100
+        if st != full:
+            stem = st[:-1]
+            assert st.endswith("…") and full.startswith(stem) and not full[len(stem)].isalnum(), (st, full)
+    assert short_title("word " * 30).endswith("word…") and len(short_title("x" * 300)) == 100
+
+
+def test_instructions_require_labels_and_ai_reasoning_prefix(tools_db):  # 5
+    from app.mcp_server import INSTRUCTIONS
+    env = call("get_component", {"refdes": "U10"})
+    for text in (INSTRUCTIONS, env.explain_to_user):
+        assert "evidence label next to each claim" in text and "AI reasoning:" in text
+
+
+def test_overview_uses_latest_run(tools_db):  # 6
+    from datetime import timedelta
+    from app.core.db import session
+    with session() as s:
+        add_fake_run(s, "drc", "drc-older", tools_db[0], datetime.now(timezone.utc) - timedelta(days=1))
+        add_fake_run(s, "drc", "drc-newer", tools_db[0], datetime.now(timezone.utc) + timedelta(seconds=5))
+    assert call("design_overview").data["drc"]["run_id"] == "drc-newer"
+    with session() as s:
+        s.execute(delete(ToolRun).where(ToolRun.id.in_(["drc-older", "drc-newer"])))
 
 
 def test_get_block(tools_db):
