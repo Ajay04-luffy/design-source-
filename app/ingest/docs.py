@@ -98,13 +98,16 @@ def refjson_chunks(path):
         yield f"Operating state '{st['state']}': {st['behaviour']}", [], []
 
 
-def ingest_docs(root, embed_batch=64):
+def ingest_docs(root, embed_batch=64, only=None):
+    """only: optional set of document files or MPNs (MISSING rows have no file) to index; used by tests."""
     from app.core.rag import embedder  # lazy: model load is slow
     model = embedder()
     with session() as s:
         s.execute(delete(Chunk))
         s.execute(delete(Document))
         for fields, src in plan(root):
+            if only is not None and fields.get("file") not in only and fields.get("mpn") not in only:
+                continue
             doc = Document(text_status=fields.pop("text_status", "ok"), **fields)
             s.add(doc)
             s.flush()
