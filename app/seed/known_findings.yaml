@@ -1,0 +1,120 @@
+# Pre-loaded findings (docs-generated/design-overview.md §6). Shown in the findings feed from day one.
+# evidence items: {label: TOOL-VERIFIED, tool: drc|erc|ingest, excerpt}  -> run_id filled from the latest finished run of that tool
+#                 {label: DATASHEET-CITED, file, page, match: exact|series, excerpt}
+# Tool evidence without a finished run is dropped at read time, never shown as verified.
+- id: KO-01
+  title: 16 open links on the board (CM5/USB/HDMI/CSI/DSI corner, CM5_3V3 at J57.78, TH3, BRK_12V, +5V at D78)
+  severity: high
+  verdict: FAIL
+  refs: [J57, J58, J62, J63, U40, U11, Q7, D78]
+  nets: [CAM_D2N, CAM_SDA, DSI_D0N, DSI_D1N, DSI_D2P, DSI_D3N, DSI_D3P, CM5_USB_DP, USBA1_DP, USBA2_DP, HDMI_HPD, CM5_3V3, TH3, BRK_12V, +5V]
+  evidence:
+    - {label: TOOL-VERIFIED, tool: drc, excerpt: "kicad-cli pcb drc: 16 unconnected items"}
+- id: KO-02
+  check_id: CM5-08
+  title: "HDMI ESD U43/U44: pads 6, 7, 9 and 10 have no net, so the HDMI pairs cannot flow through the chip"
+  severity: high
+  verdict: NEEDS-REVIEW
+  refs: [U43, U44]
+  evidence:
+    - {label: TOOL-VERIFIED, tool: drc, excerpt: "schematic parity: U43/U44 pads 6/7/9/10 have no net (no-connect pins in the schematic)"}
+- id: KO-03
+  check_id: CM5-09
+  title: "Likely FAIL of CM5-09 (pending the reviewer): CM5_3V3 load can reach about 1 A (F16 + F17, PTC 500 mA each), above the module's 600 mA total limit"
+  severity: high
+  verdict: NEEDS-REVIEW
+  note: "Likely FAIL. The module limit is datasheet-cited; the ~1 A load is the sum of the two 500 mA fuse ratings plus LEDs and pull-ups, not a measured or calculated worst case. The reviewer decides."
+  refs: [J57, F16, F17, U40, TP14]
+  nets: [CM5_3V3]
+  evidence:
+    - {label: DATASHEET-CITED, file: hw/ref/cm5-datasheet.pdf, page: 20, match: exact, excerpt: "84 CM5_3.3V (Output) 3.3 V ± 5%. Power output max 300 mA per pin for a total of 600 mA"}
+    - {label: TOOL-VERIFIED, tool: ingest, excerpt: "netlist: CM5_3V3 joins J57.84 and J57.86 (both module 3.3 V pins), F16.1, F17.1 (PTC 500mA each), U40.27, TP14"}
+- id: KO-04
+  check_id: PWR-07
+  title: "Q3/Q6 IPB033N10N5LF: the catalog says TO-263-3 but the footprint is TO-263-2 (pinout not yet compared with the datasheet)"
+  severity: medium
+  verdict: NEEDS-REVIEW
+  refs: [Q3, Q6]
+  evidence:
+    - {label: TOOL-VERIFIED, tool: ingest, excerpt: "sourcing-lock.csv: status USER_REVIEW, catalog package TO-263-3 vs footprint TO-263-2"}
+- id: KO-05
+  check_id: PWR-04
+  title: U2/U4 TPS2493 pinout not yet compared with the datasheet
+  severity: medium
+  verdict: NEEDS-REVIEW
+  refs: [U2, U4]
+  evidence:
+    - {label: TOOL-VERIFIED, tool: ingest, excerpt: "sourcing-lock.csv: status USER_REVIEW, pinout and package NOT yet compared with the datasheet"}
+- id: KO-06
+  check_id: MSC-05
+  title: BZ1 footprint needs a fix before fabrication (it differs from its library copy)
+  severity: medium
+  verdict: FAIL
+  refs: [BZ1]
+  evidence:
+    - {label: TOOL-VERIFIED, tool: drc, excerpt: "DRC (all checks on): lib_footprint_mismatch on BZ1 BUZ-TH_BD12.0-P6.50-D0.6-FD"}
+- id: KO-07
+  title: "J4 box header: the sourcing-lock part text says '2×5 pin', but the part number (2.54-2*7P) and the footprint (PinHeader_2x07) are 2×7, 14 pin"
+  severity: medium
+  verdict: NEEDS-REVIEW
+  refs: [J4]
+  evidence:
+    - {label: TOOL-VERIFIED, tool: ingest, excerpt: "sourcing-lock.csv J4 mpn: '2.54-2*7P2.54 mm pitch 2×5 pin IDC box header'; function/footprint PinHeader_2x07_P2.54mm_Vertical"}
+- id: KO-08
+  check_id: MCU-06
+  title: "Y1/Y2 crystals: only a series datasheet is loaded (no frequency, load capacitance or ordering-code decode)"
+  severity: medium
+  verdict: NEEDS-REVIEW
+  refs: [Y1, Y2]
+  evidence:
+    - {label: TOOL-VERIFIED, tool: ingest, excerpt: "INDEX.csv: Y1/Y2 match = series (YXC YSX321SL series sheet)"}
+- id: KO-09
+  title: "F3/F12 (Littelfuse 0451008 / 0451005): the 8 A / 5 A rating rows were not read from the series sheet"
+  severity: low
+  verdict: NEEDS-REVIEW
+  refs: [F3, F12]
+  evidence:
+    - {label: TOOL-VERIFIED, tool: ingest, excerpt: "INDEX.csv: F3/F12 match = series"}
+- id: KO-10
+  title: "3 datasheets missing: MAX31856MUD+T (U32/U33), Molex 43045-0412 (J5-J14, J53), Molex 67643-0910 (J55/J56)"
+  severity: medium
+  verdict: NEEDS-REVIEW
+  refs: [U32, U33, J5, J53, J55, J56]
+  evidence:
+    - {label: TOOL-VERIFIED, tool: ingest, excerpt: "INDEX.csv: 3 rows MISSING"}
+- id: KO-11
+  check_id: CM5-12
+  title: No stackup in the board file, so impedance numbers are BLOCKED until data/stackup.yaml exists
+  severity: medium
+  verdict: BLOCKED
+  evidence:
+    - {label: TOOL-VERIFIED, tool: ingest, excerpt: "hw/v2/mainboard.kicad_pcb has no (stackup ...) section"}
+- id: KO-12
+  title: Fast pairs (USB/HDMI/CSI/DSI) are routed as separate tracks; length matching not done
+  severity: medium
+  verdict: NEEDS-REVIEW
+  evidence: []
+  note: "From the owner's README; re-measured from track geometry in Phase 5."
+- id: KO-13
+  title: 6 part types have lifecycle 'unknown' in the sourcing lock (D2/D7, Q3/Q6, R1/R17, R20, R21, U2/U4)
+  severity: low
+  verdict: NEEDS-REVIEW
+  refs: [D2, Q3, R1, R20, R21, U2]
+  evidence:
+    - {label: TOOL-VERIFIED, tool: ingest, excerpt: "sourcing-lock.csv: lifecycle = unknown on 6 rows"}
+- id: KO-14
+  check_id: SAF-01
+  title: "E-stop pull-up R270 (4.7 k) is fed from +24V, not +24V_IO as the power-tree text implies; owner to confirm which is intended"
+  severity: medium
+  verdict: NEEDS-REVIEW
+  refs: [R270, F9, JP1]
+  nets: [+24V, +24V_IO, ESTOP_A]
+  evidence:
+    - {label: TOOL-VERIFIED, tool: ingest, excerpt: "netlist: R270 joins +24V and ESTOP_A; +24V_IO = F9.2, C339.1, JP1.3 only"}
+- id: KO-15
+  title: "U7, U8, U9, U13 (TPS54560) footprints have the 'Through hole' attribute but only SMD pads; they may be left out of the assembly position file"
+  severity: medium
+  verdict: FAIL
+  refs: [U7, U8, U9, U13]
+  evidence:
+    - {label: TOOL-VERIFIED, tool: drc, excerpt: "DRC (all checks on): footprint_type_mismatch on U7, U8, U9, U13"}

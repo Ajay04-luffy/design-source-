@@ -6,6 +6,9 @@ x-app: &app
   volumes:
     - ./data:/data
     - ./design-source:/design-source:ro
+    # code mounted so edits apply on restart; the image also contains a copy for a plain build
+    - ./app:/srv/app:ro
+    - ./tests:/srv/tests:ro
   depends_on:
     db: { condition: service_healthy }
   restart: unless-stopped
