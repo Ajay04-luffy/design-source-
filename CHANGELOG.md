@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-11-22: Deployment hostname
+- Planned public hostname `review.zdime.in`, a named Cloudflare Tunnel on `zdime.in` (DNS moving from Wix to Cloudflare free). Recorded in `docs/DEPLOYMENT.md`; setup is deferred to Phase 7.
+
 ## 2026-11-22: Phase 0 arch check
 - Docker buildx on linux/arm64 and linux/amd64: kicad-cli 10.0.8 and ngspice 42 install. ERC/DRC match the Mac. The RC corner is 159.15 Hz on both.
 - The probe Dockerfile now installs `kicad` (no kicad-cli package) and seeds the global library tables.
