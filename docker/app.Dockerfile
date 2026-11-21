@@ -13,5 +13,9 @@ ENV PATH=/venv/bin:$PATH
 WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# Bake the embedding model into the image: at runtime the app's only outbound traffic is the Cloudflare tunnel.
+ARG EMBED_MODEL=BAAI/bge-small-en-v1.5
+ENV FASTEMBED_CACHE_PATH=/models
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding('$EMBED_MODEL')"
 COPY app ./app
 COPY tests ./tests

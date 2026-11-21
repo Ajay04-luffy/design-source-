@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -183,8 +184,8 @@ class Chunk(Base):
     document_id: Mapped[int] = mapped_column(ForeignKey("document.id"), index=True)
     page: Mapped[int | None] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text)
-    refs: Mapped[list] = mapped_column(JSON, default=list)
-    mpns: Mapped[list] = mapped_column(JSON, default=list)
+    refs: Mapped[list] = mapped_column(JSONB, default=list)
+    mpns: Mapped[list] = mapped_column(JSONB, default=list)
     embedding = mapped_column(Vector(EMBED_DIM))
 
 

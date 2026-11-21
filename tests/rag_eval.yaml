@@ -1,0 +1,78 @@
+# RAG eval: does search_docs put a correct citation in its top 5?
+# Expected pages were located with pdftotext, independently of the retriever (22 Nov 2026).
+# accept: list of {file, pages}; pages omitted = any chunk of that file (JSON/Markdown have no pages).
+# Datasheets marked "zh" are TI Chinese-language editions: English queries against them are a known hazard.
+
+- q: What is the maximum current the CM5 3.3 V output can supply?
+  accept: [{file: hw/ref/cm5-datasheet.pdf, pages: [20]}]
+- q: TPS54560 input voltage range
+  refdes: U7
+  accept: [{file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, pages: [1, 3, 4]}]  # p4: recommended operating VIN 4.5-60 V
+- q: LM74700 pin functions VCAP GATE ANODE CATHODE   # zh
+  refdes: U1
+  accept: [{file: docs/datasheets/U1_LM74700QDBVRQ1_C2941042.pdf, pages: [3, 4]}]
+- q: What do the TPS2493 PROG pin and TIMER capacitor do?
+  accept: [{file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, pages: [8]}]
+- q: What CAN FD data rate does the TCAN1044V transceiver support?
+  accept: [{file: docs/datasheets/U35_TCAN1044VDRQ1_C1852061.pdf, pages: [1, 14]}]
+- q: UCC27524 peak source and sink gate drive current
+  accept: [{file: docs/datasheets/U27_UCC27524DR_C465729.pdf, pages: [1, 17, 23, 26, 27]}]
+- q: TL431 reference voltage Vref
+  refdes: U5
+  accept: [{file: docs/datasheets/U5_TL431AIDBZR_C23892.pdf, pages: [8, 9, 10, 11, 12, 13, 14, 15, 16, 17]}]
+- q: AT24C32 I2C device address bits A2 A1 A0
+  accept: [{file: docs/datasheets/U12_AT24C32M_TR_C2688466.pdf, pages: [10]}]
+- q: STM32H743 maximum CPU clock frequency
+  accept: [{file: docs/datasheets/U11_STM32H743IIT6_C89597.pdf, pages: [1, 17, 22]}]
+- q: AO3400A gate threshold voltage
+  accept: [{file: docs/datasheets/Q94_AO3400A_C20917.pdf, pages: [2]}]
+- q: USB2514B 4-port hub 36-pin QFN package
+  accept: [{file: docs/datasheets/U40_USB2514B-AEZC-TR_C16251.pdf, pages: [13]}]
+- q: FSUSB42 -3 dB bandwidth
+  accept: [{file: docs/datasheets/U38_FSUSB42MUX_C11355.pdf, pages: [1, 5, 7]}]  # p1: '-3db Bandwidth: > 720MHz'
+- q: TPD4E05U06 flow-through routing layout
+  refdes: U43
+  accept: [{file: docs/datasheets/U43_TPD4E05U06DQAR_C138714.pdf, pages: [11]}]
+- q: BSC070N10NS5 maximum on-resistance RDS(on)
+  accept: [{file: docs/datasheets/Q4_BSC070N10NS5_C534364.pdf, pages: [1, 4]}]
+- q: IPB033N10N5LF package PG-TO263-3 outline
+  refdes: Q3
+  accept: [{file: docs/datasheets/Q3_IPB033N10N5LF_C536498.pdf, pages: [1, 10]}]
+- q: LM74502 pin functions   # zh
+  refdes: U26
+  accept: [{file: docs/datasheets/U26_LM74502DDFR_C3236215.pdf, pages: [3]}]
+- q: SMBJ33CA breakdown voltage
+  refdes: D23
+  accept: [{file: docs/datasheets/D23_SMBJ33CA_C78420.pdf, pages: [3]}]
+- q: SS14 maximum forward voltage at 1 A
+  accept: [{file: docs/datasheets/D17_SS14_C2480.pdf, pages: [1]}]
+- q: BLM18AG601 ferrite bead impedance at 100 MHz
+  refdes: FB1
+  accept: [{file: docs/datasheets/FB1_BLM18AG601SN1D_C19330.pdf, pages: [3]}]
+- q: Littelfuse 451 series fuse ratings
+  refdes: F3
+  accept: [{file: docs/datasheets/F3_0451008.MRL_C142876.pdf, pages: [1, 4]}]
+- q: TPS62933 input voltage range 3.8 V to 30 V   # zh
+  refdes: U10
+  accept: [{file: docs/datasheets/U10_TPS62933DRLR_C3200405.pdf, pages: [1, 7, 8, 38]}]
+- q: TCAN1044 standby mode STB pin
+  accept: [{file: docs/datasheets/U35_TCAN1044VDRQ1_C1852061.pdf, pages: [17, 19, 20]}]
+- q: Validation check PWR-01 LM74700 pin numbers as drawn
+  accept: [{file: docs/Schematic-Validation-Manual.pdf, pages: [14]}, {file: docs/schematic-reference/schematic-reference.json}]
+- q: What does check CM5-09 ask the reviewer to decide?
+  accept: [{file: docs/Schematic-Validation-Manual.pdf, pages: [56]}, {file: docs/schematic-reference/schematic-reference.json}]
+- q: Which inner layer is the split power plane?
+  accept: [{file: docs/Board-Stackup.md}]
+- q: Why must fast differential pairs not be routed on In3?
+  accept: [{file: docs/Board-Stackup.md}]
+- q: What feeds +24V_HTR and when is it switched on?
+  accept: [{file: docs/schematic-reference/schematic-reference.json}]
+- q: What happens when only USB-C is connected and there is no supply?
+  accept: [{file: docs/schematic-reference/schematic-reference.json}]
+- q: Why is there a 100 nF capacitor between VCAP and ANODE of the ideal diode controller?
+  accept: [{file: docs/schematic-reference/schematic-reference.json}, {file: docs/datasheets/U1_LM74700QDBVRQ1_C2941042.pdf, pages: [13, 14, 15]}]
+- q: Which datasheets are not available from LCSC and must come from the maker?
+  accept: [{file: README.md}]
+
+# OWNER QUESTIONS: placeholder, to be filled by the owner (5 questions)
+# Format: - q: ..., refdes: (optional), accept: [{file: ..., pages: [...]}], owner: true
