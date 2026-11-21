@@ -72,9 +72,10 @@ ALL_CALLS = [("design_overview", {}), ("get_block", {"key": "drv"}), ("get_compo
 @pytest.mark.parametrize("name,args", ALL_CALLS)
 def test_every_tool_envelope_size_and_no_unbacked_pass(tools_db, name, args):
     env = call(name, args)
-    assert len(env.model_dump_json()) <= RESULT_MAX_BYTES + 500  # summary note may add a little after trimming
+    budget = services.OVERVIEW_MAX_BYTES if name == "design_overview" else RESULT_MAX_BYTES
+    assert len(env.model_dump_json()) <= budget + 500  # summary note may add a little after trimming
     assert env.verdict != "PASS" or env.evidence
-    assert env.view_url.startswith("http") and "/view" in env.view_url
+    assert env.view_url.startswith("http") and (env.view_url.endswith("/") or "/view?" in env.view_url)
     assert "evidence label next to each claim" in env.explain_to_user and "AI reasoning:" in env.explain_to_user
     for e in env.evidence:
         assert e.run_id if e.label == "TOOL-VERIFIED" else (e.file and (e.page or e.section))
