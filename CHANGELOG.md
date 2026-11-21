@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-22: Phase 0 review fixes
+- §1 now covers the V3IN diode-OR (+5V/D17 and VBUS_C/D18 → TPS62933), the brake clamp (BRAKE_ACTIVE → U11.55) and +24V_IO (probe supply). Found that the e-stop pull-up R270 is on +24V, not +24V_IO (KO-14).
+- KO-03 is now cited (CM5 datasheet p. 20, 600 mA total) and marked as a likely FAIL of CM5-09.
+- ERC/DRC re-run with every check on, in a temporary copy (§3a, §4a). The 280 single global labels are all benign. BZ1 lib_footprint_mismatch confirms KO-06. New KO-15: U7/U8/U9/U13 have the through-hole attribute on SMD footprints. Three DRC types are capped at 199.
+
 ## 2026-11-22: Prompt update
 - Updated `pcb-review-assistant-prompt.md`: added the UI layout section; zdime.in is now active on Cloudflare.
 - `docs/DEPLOYMENT.md`: the zone is active, so the nameserver prerequisites were removed. Added the rules (only the `review` record; never touch zdime.com).

@@ -2,14 +2,23 @@
 
 Generated 22 Nov 2026 by the Phase 0 discovery, from `design-source/` at commit `e265ce0`. All numbers here come from `scripts/phase0/inventory.py`, `scripts/phase0/blockmap.py` and kicad-cli 10.0.8, and can be reproduced by re-running them. The raw outputs are in `data/phase0/`, which is gitignored.
 
-## 1. Board summary (please confirm)
+## 1. Board summary (confirmed by the owner 22 Nov 2026, with fixes)
 
 - **What it is.** A 3D-printer mainboard. 10 TMC5160A stepper drivers (external MOSFET bridges, 8 × BSC070N10NS5 per channel). An STM32H743IIT6 MCU. A Raspberry Pi CM5 socket (2 × DF40 100-pin), with HDMI, a CSI camera and a DSI display.
 - **Supplies.** Two separate inputs:
   - VIN 24 V feeds logic, heaters, fans and the toolhead.
   - VMOT 24–48 V feeds only the motor bridges.
   - Each input has the same chain: fuse → LM74700 ideal diode → TPS2493 hot-swap.
-- **Rails.** +12 V, +5 V and +5V_CM5 come from TPS54560 bucks. +3V3 comes from a TPS62933, diode-ORed with USB-C VBUS. +12V_GATE comes from VMOT through a TPS54560. +24V_HTR and +24V_CAN are switched by LM74502s under the safety chain. CM5_3V3 is supplied by the module.
+- **Rails.**
+  - +12 V, +5 V and +5V_CM5 come from TPS54560 bucks (U7–U9).
+  - +3V3 comes from the TPS62933 (U10). Its input V3IN is a **diode-OR of +5V (D17 SS14) and USB-C VBUS_C (D18 SS14)**, so the MCU can be powered and flashed from USB alone.
+  - +12V_GATE comes from VMOT through a TPS54560 (U13).
+  - +24V_HTR and +24V_CAN are switched by LM74502s (U26, U36) under the safety chain.
+  - CM5_3V3 is the module's own output (limit 600 mA total, see KO-03).
+- **Brake clamp (VMOT regeneration).** It dumps into a 10 Ω resistor above 53.6 V and is self-powered: TL431 U5 reference, LM393 U6 comparator, MMBTA06 Q7 driving BRK_12V. It reports **BRAKE_ACTIVE to the MCU** (U11 pin 55, through the R44/R45 divider; TP30).
+- **+24V_IO.** It comes from +24V through F9 (PTC 200 mA) and feeds the **inductive-probe supply** through the JP1 voltage selector (5 V / 24 V).
+  - **The e-stop loop is not on +24V_IO in the netlist.** R270 (4.7 kΩ) pulls ESTOP_A up from **+24V** directly. ESTOP_B then goes through R271 to ESTOP_OK, with D23 SMBJ33CA as the clamp.
+  - The power tree in `schematic-reference.json` ("200 mA fuse → +24V_IO … 4.7 k → emergency-stop loop") reads as if both hang off +24V_IO. The netlist says otherwise. Logged as **KO-14**; please decide which one is intended.
 - **Board.** 8 copper layers, 1.6 mm thick, 338.1 × 220.1 mm. Layer roles: F / In1 GND / In2 / In3 / In4 split power / In5 / In6 GND / B. The file has **no stackup (dielectric) data**.
 - **Size.** 1,179 parts and 1,187 footprints (the extra 8 are the mounting holes H1–H8). 973 nets, of which 802 are connected (≥ 2 pins). 3,914 pins. 22 sheets. 111 manual checks.
 - **Status.** The schematic is frozen and not yet reviewed. The layout is about 99 % routed, with **16 open links**. Nothing has been fabricated.
@@ -35,10 +44,21 @@ Generated 22 Nov 2026 by the Phase 0 discovery, from `design-source/` at commit 
 
 ## 3. ERC (TOOL-VERIFIED: `kicad-cli sch erc --severity-all`, KiCad 10.0.8)
 
-**4 warnings and 0 errors.**
+**Project settings: 4 warnings and 0 errors.**
 
 - All 4 are `lib_symbol_mismatch`: Q7 MMBTA06 once, and U6 LM393 three times (one per unit). The embedded symbols differ from the library copies on this machine. That needs a quick pin-number look against PWR checks, but it is not a connectivity error.
-- The project's `.kicad_pro` disables four ERC checks: `single_global_label`, `four_way_junction`, `simulation_model_issue` and `footprint_filter`. **Finding P0-ERC-1:** turning off `single_global_label` hides labels that appear only once (likely typos or dangling nets). The Phase 2 rule engine re-checks this independently.
+- Four ERC checks were skipped: `single_global_label`, `four_way_junction`, `simulation_model_issue` and `footprint_filter`. They are not switched off in `.kicad_pro`; KiCad ignores them by default (correction to the first draft of this note).
+
+### 3a. ERC with every check turned on (temporary copy; project files unchanged)
+
+`data/phase0/erc_all.json`: **336 warnings and 0 errors.**
+
+| Check | Count | Examples | Assessment |
+|---|---|---|---|
+| `single_global_label` | 280 | B12_RC, LED_VMOT, BRK_B | **Benign.** Each of the 280 labels sits on a net that already joins ≥ 2 real pins (checked against netlist.json). The generator labels nets that stay inside one sheet. **P0-ERC-1 closed:** no dangling or typo label. |
+| `footprint_filter` | 52 | J1/J2 (KF128 terminals), U7–U9/U13 (TPS54560), U29–U31 (74LVC32, per unit), F5–F17, BZ1, J5–J17, J47/J48, J53, J60, J62/J63 | **Cosmetic.** The project footprints don't match the KiCad stock symbols' filter globs. The footprint-vs-datasheet checks (KO-04, KO-06) cover the real risk. |
+| `lib_symbol_mismatch` | 4 | Q7 MMBTA06, U6 LM393 ×3 | Same as above. |
+| `four_way_junction`, `simulation_model_issue` | 0 | none | none |
 
 ## 4. DRC (TOOL-VERIFIED: `kicad-cli pcb drc --severity-all --schematic-parity`)
 
@@ -48,14 +68,36 @@ Generated 22 Nov 2026 by the Phase 0 discovery, from `design-source/` at commit 
   - TH3 at U11, BRK_12V at Q7, and +5V at D78 pad 2 to the "hc +5V" zone.
   - The README names TP14 (CM5_3V3) among the last 3. DRC instead reports CM5_3V3 at J57 pad 78, and +5V at D78 is not named in the README. The count of 16 agrees.
 - **268 warnings:**
-  - 199 `track_dangling` and 69 `via_dangling`, over 138 nets. The worst are GND (36), +3V3 (18) and TMC_SCK/MOSI/MISO (11 each).
+  - ≥ 199 `track_dangling` and 69 `via_dangling`, over 138 nets. The `track_dangling` count of exactly 199 is probably capped per type by KiCad (see 4a). The worst are GND (36), +3V3 (18) and TMC_SCK/MOSI/MISO (11 each).
   - They are leftover routing stubs, mostly on In3/In2/F.Cu. These are not errors, but they act as antennas and stubs on SPI, so they are worth a clean-up pass.
 - **Schematic parity: 301 warnings, all benign or cosmetic.** Parity only works when the schematic sits beside the board, so the app will run it from a temporary side-by-side copy.
   - 171 `net_conflict`: PCB pads with no net where the schematic has `unconnected-(…)`. These are no-connect pins, including **U43/U44 pads 6, 7, 9 and 10 → CM5-08**.
   - 91 `footprint_symbol_field_mismatch`: the 'Note' field is missing on the footprint.
   - 31 `footprint_symbol_mismatch`: the TP exclude-from-BOM flag differs.
   - 8 `extra_footprint`: H1–H8.
-- The board's .kicad_pro disables 12 DRC checks, including `silk_*`, `missing_courtyard`, `lib_footprint_mismatch` and `lib_footprint_issues`. **Finding P0-DRC-1:** with `lib_footprint_mismatch` off, a footprint that differs from its library copy (for example BZ1, or Q3/Q6 TO-263-2) goes unreported. Phase 5 re-enables these checks in its own run.
+- The board's .kicad_pro sets 12 DRC checks to "ignore", including `silk_*`, `missing_courtyard`, `lib_footprint_mismatch` and `lib_footprint_issues`.
+
+### 4a. DRC with every check turned on (temporary copy; project files unchanged)
+
+`data/phase0/drc_all.json`: **822 warnings, 16 unconnected and 341 parity warnings.**
+
+**Note on the cap.** Three types stop at exactly **199**: `track_dangling`, `silk_overlap` and `silk_over_copper`. kicad-cli has no option for a per-type limit, so treat those three as "≥ 199". The Phase 5 checker will count them from the geometry itself.
+
+| Check | Count | Examples | Assessment |
+|---|---|---|---|
+| `track_dangling` | ≥ 199 | GND on F.Cu, 1.00 mm stub | Routing stubs (see §4) |
+| `silk_overlap` | ≥ 199 | D34/D33 reference fields; D23 outline over the Q94 reference | Cosmetic (assembly readability) |
+| `silk_over_copper` | ≥ 199 | R151 reference over R152 pads | Cosmetic; the fab clips silk on pads |
+| `track_not_centered_on_via` | 133 | GND track 0.99 mm ending off-centre on a GND via | Usually harmless. Worth a look on high-current nets. |
+| `via_dangling` | 69 | +3V3 through-vias | Stubs (see §4) |
+| `silk_edge_clearance` | 18 | J23, J43 reference text clipped by the board edge | Cosmetic |
+| `footprint_type_mismatch` | 4 | **U7, U8, U9, U13 (TPS54560)**: the footprint attribute is "Through hole" but all pads are SMD | **Real, medium (KO-15).** A through-hole attribute usually leaves the part out of the SMT position (CPL) file, so the four bucks may not get placed by the assembler. Fix the attribute to SMD. |
+| `lib_footprint_mismatch` | 1 | **BZ1** `BUZ-TH_BD12.0-P6.50-D0.6-FD` differs from the `mainboard` library copy | **Real: confirms KO-06** (the BZ1 footprint fix). Q3/Q6 were **not** flagged, so their footprint matches its library copy; the TO-263-3 vs -2 question (KO-04) is a datasheet check, not a library one. |
+| `missing_courtyard`, `lib_footprint_issues`, `text_height`, `text_thickness`, `tuning_profile_track_geometries`, `footprint_filters_mismatch` (DRC) | 0 | none | none |
+
+Parity adds **40 `footprint_filters_mismatch`** (J1, J2, …), the same cosmetic filter-glob issue as ERC. The other parity counts are unchanged (171 / 91 / 31 / 8).
+
+**P0-DRC-1 closed:** turning everything on found two real items, BZ1 (already known as KO-06) and the U7/U8/U9/U13 attribute (new, KO-15). The rest is cosmetic.
 
 ## 5. Block map
 
@@ -99,7 +141,7 @@ The blocks come from `schematic-reference.json → circuits` (12 circuits, which
 |---|---|---|---|
 | KO-01 | 16 open links (list in §4) | none (layout) | TOOL-VERIFIED: DRC |
 | KO-02 | HDMI ESD U43/U44: pads 6/7/9/10 have no net, so the pairs can't flow through | CM5-08 | TOOL-VERIFIED: DRC parity; DATASHEET: TPD4E05U06 (exact match) |
-| KO-03 | CM5_3V3 camera/display load is up to ~1 A through F16/F17, against an unconfirmed CM5 limit | CM5-09 | CM5 datasheet (hw/ref), to be cited |
+| KO-03 | **Likely FAIL of CM5-09 (pending reviewer).** The CM5_3V3 load can reach about 1 A (F16 + F17, PTC 500 mA each, plus LEDs and I2C pull-ups), above the module's 600 mA limit. Both module pins 84 and 86 are used (J57.84 and J57.86 on CM5_3V3), so the 600 mA total applies. The net also feeds U40 pin 27 and TP14. | CM5-09 | DATASHEET-CITED: `hw/ref/cm5-datasheet.pdf` p. 20, pins 84/86: "CM5_3.3V (Output) 3.3 V ± 5%. Power output max 300 mA per pin for a total of 600 mA" (exact part, checked 22 Nov) |
 | KO-04 | Q3/Q6 IPB033N10N5LF: the catalog says TO-263-3, the footprint is TO-263-2 | PWR-* (hot-swap FET) | Sourcing lock USER_REVIEW; datasheet exact match |
 | KO-05 | U2/U4 TPS2493 pinout not yet compared with the datasheet | PWR-04 | Sourcing lock USER_REVIEW; datasheet exact match |
 | KO-06 | BZ1 footprint needs a fix before fab | MSC-* (beeper) | README |
@@ -110,7 +152,9 @@ The blocks come from `schematic-reference.json → circuits` (12 circuits, which
 | KO-11 | No stackup in the .kicad_pcb, so all impedance numbers are BLOCKED until data/stackup.yaml exists | none | TOOL-VERIFIED: board file |
 | KO-12 | Fast pairs routed as separate tracks, length matching not done | none | README; checked again in Phase 5 |
 | KO-13 | 6 parts have lifecycle "unknown" in the sourcing lock | none | Sourcing lock |
-| P0-ERC-1, P0-DRC-1 | Suppressed ERC/DRC checks (§3, §4) | none | Project files |
+| KO-14 | E-stop loop pull-up R270 is fed from +24V, not +24V_IO as the power-tree text implies. Which one is intended? | SAF-* / PWR-* | TOOL-VERIFIED: netlist (R270: +24V ↔ ESTOP_A; +24V_IO = F9.2, C339, JP1.3) |
+| KO-15 | U7, U8, U9, U13 footprints have the "Through hole" attribute but only SMD pads, so they may be left out of the assembly position file | none | TOOL-VERIFIED: DRC `footprint_type_mismatch` (all checks on) |
+| P0-ERC-1, P0-DRC-1 | Suppressed ERC/DRC checks: **closed**, re-run with everything on (§3a, §4a) | none | TOOL-VERIFIED |
 
 Some rows say `PWR-*`, `MSC-*` and so on. That means the exact check ID is assigned when the Phase 2 ingest matches the check text to the refdes. Today, only CM5-08, CM5-09 and PWR-04 are matched exactly.
 
