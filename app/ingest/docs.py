@@ -89,6 +89,11 @@ def refjson_chunks(path):
                 text = f"{circ['title']} / {b['title']}: parts {', '.join(row['parts'])}. {row.get('connected_between', '')} {row['why']}"
                 yield text, row["parts"], []
     yield "Power tree: " + " | ".join(ref["power_tree"]), [], []
+    pins = ref["mcu_pins"]
+    for i in range(0, len(pins), 10):  # MCU (U11 STM32H743) pin table, 10 pins per chunk
+        part = pins[i:i + 10]
+        yield ("MCU U11 STM32H743IIT6 pin table: " + "; ".join(f"{m['pin']} = net {m['net']} ({m['function']})" for m in part),
+               ["U11"], [])
     for st in ref["operating_states"]:
         yield f"Operating state '{st['state']}': {st['behaviour']}", [], []
 

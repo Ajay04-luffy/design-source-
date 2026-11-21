@@ -74,5 +74,30 @@
 - q: Which datasheets are not available from LCSC and must come from the maker?
   accept: [{file: README.md}]
 
-# OWNER QUESTIONS: placeholder, to be filled by the owner (5 questions)
-# Format: - q: ..., refdes: (optional), accept: [{file: ..., pages: [...]}], owner: true
+# OWNER QUESTIONS (asked by the owner on 22 Nov 2026; accepted citations = the sources used in the reviewed answers)
+- q: What is the input voltage of the motor driver
+  owner: true
+  # Known miss (22 Nov): finds the TMC5160A sheet but not p120; the sheet says "supply voltage", not "input voltage".
+  # "motor driver supply voltage range" puts p120 first. Tried a per-document role header: it regressed core to 28/30, reverted.
+  accept: [{file: docs/datasheets/U14_TMC5160A-TA-T_C516354.pdf, pages: [1, 120]},  # p1: "Voltage Range 8 … 60V DC"
+           {file: docs/Schematic-Validation-Manual.pdf, pages: [26]},
+           {file: docs/schematic-reference/schematic-reference.json}]
+- q: What the operating current of the display driver?
+  owner: true
+  # no display datasheet is loaded: the right citations are the board-side limits (CM5 3.3 V budget, F16/F17 fuses, CM5-09)
+  accept: [{file: hw/ref/cm5-datasheet.pdf, pages: [20]},
+           {file: docs/Schematic-Validation-Manual.pdf, pages: [56]},
+           {file: docs/schematic-reference/schematic-reference.json}]
+- q: what does TPS54560DDAR do?
+  owner: true
+  accept: [{file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, pages: [1, 4]},
+           {file: docs/schematic-reference/schematic-reference.json}]
+- q: how is the heater connected to the MCU and how is its input current handled?
+  owner: true
+  accept: [{file: docs/Schematic-Validation-Manual.pdf, pages: [30]},
+           {file: docs/schematic-reference/schematic-reference.json}]
+- q: what pins from the MCU are connected to motors? and how does the MCU get programmed?
+  owner: true
+  accept: [{file: docs/datasheets/U11_STM32H743IIT6_C89597.pdf, pages: [27, 348]},
+           {file: docs/Schematic-Validation-Manual.pdf, pages: [20]},
+           {file: docs/schematic-reference/schematic-reference.json}]
