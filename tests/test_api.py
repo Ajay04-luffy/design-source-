@@ -24,8 +24,10 @@ def login(c, pw="a long enough password", ip="192.0.2.50"):
 def test_everything_needs_login(client):
     client.post("/api/logout")
     for path in ("/api/me", "/api/overview", "/api/blocks", "/api/feed", "/api/search?q=U10",
-                 "/api/files/sch/power.kicad_sch", "/api/parts/U10", "/api/help/connector"):
+                 "/api/files/sch/power.kicad_sch", "/api/files/pcb/mainboard.kicad_pcb", "/api/parts/U10",
+                 "/api/help/connector", "/api/design", "/api/does-not-exist", "/api/files/sch/..%2F.env"):
         assert client.get(path).status_code == 401, path
+    assert client.post("/api/runs/erc").status_code == 401 and client.post("/api/review/finding:KO-03", json={}).status_code == 401
     assert client.get("/api/health").json() == {"ok": True}
 
 
@@ -47,6 +49,11 @@ def test_blocks_and_overview(client):
     assert len(blocks) == 12 and {b["key"] for b in blocks} >= {"power", "cm5", "drv"}
     assert next(b for b in blocks if b["key"] == "drvpwr")["pill"] == "1 fail"  # KO-15 on U13
     assert client.get("/api/overview").json()["data"]["counts"]["parts"] == 1179
+
+
+def test_unknown_route_is_404_once_logged_in(client):
+    login(client)
+    assert client.get("/api/design").status_code == 404
 
 
 def test_search_and_locate(client):

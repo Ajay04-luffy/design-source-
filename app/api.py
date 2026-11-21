@@ -30,6 +30,18 @@ app = FastAPI(title="PCB review", lifespan=lifespan, docs_url=None, redoc_url=No
 _secret = os.environ.get("SESSION_SECRET", "")
 if len(_secret) < 32:
     raise RuntimeError("SESSION_SECRET must be set (32+ random characters) in .env")
+PUBLIC_API = {"/api/login", "/api/health", "/api/logout"}
+
+
+@app.middleware("http")
+async def require_session(request: Request, call_next):
+    """Without a login session every /api path is 401, existing or not (no route probing); only login and health are public."""
+    if request.url.path.startswith("/api") and request.url.path not in PUBLIC_API and not request.session.get("user"):
+        return JSONResponse({"detail": "login required"}, status_code=401)
+    return await call_next(request)
+
+
+# added after the gate so it runs first (Starlette runs the last-added middleware outermost) and fills request.session
 app.add_middleware(SessionMiddleware, secret_key=_secret, session_cookie="pcbr_session", max_age=12 * 3600,
                    same_site="lax", https_only=os.environ.get("PUBLIC_BASE_URL", "").startswith("https://"))
 
