@@ -94,12 +94,19 @@ def decoupling(ctx, rule):
     for p in pins:
         by_ic_net[(p["ref"], p["net"])].append(p)
     for (ref, net), group in sorted(by_ic_net.items()):
+        unplaced = [p for p in group if f"{p['ref']}.{p['pin']}" not in m.pads]
+        if unplaced:  # in the schematic but not on the board: distances are meaningless
+            out.append(Result(rule.id, "NEEDS-REVIEW", f"{ref} power pin(s) {', '.join(p['pin'] for p in unplaced)} on {net} have no pad "
+                              "on the board (schematic/board mismatch?): decoupling not checked", refs=[ref], nets=[net],
+                              evidence=[ctx.tool(f"board: no pads for {ref}.{unplaced[0]['pin']}")]))
+            group = [p for p in group if p not in unplaced]
         cand = []
         for p in group:
-            pad = m.pads.get(f"{p['ref']}.{p['pin']}")
+            pad = m.pads[f"{p['ref']}.{p['pin']}"]
             for c in caps.get(net, []):
-                cd = min(d(pad, m.pads[f"{c}.{q['pin']}"]) for q in m.pins_of(c) if f"{c}.{q['pin']}" in m.pads)
-                cand.append((cd, p["pin"], c))
+                cd = min((d(pad, m.pads[f"{c}.{q['pin']}"]) for q in m.pins_of(c) if f"{c}.{q['pin']}" in m.pads), default=None)
+                if cd is not None:  # a capacitor without a footprint can't decouple anything
+                    cand.append((cd, p["pin"], c))
         taken, best = set(), {}
         for cd, pin, c in sorted(cand):  # greedy one-to-one: each capacitor serves one power pin
             if pin not in best and c not in taken:

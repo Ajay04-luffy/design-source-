@@ -31,3 +31,15 @@ def db(ingested):
     yield s
     s.rollback()
     s.close()
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "slow: mutation tests (several minutes); run with -m slow")
+
+
+def pytest_collection_modifyitems(config, items):
+    if "slow" not in (config.getoption("-m") or ""):
+        skip = pytest.mark.skip(reason="slow: run with -m slow")
+        for i in items:
+            if "slow" in i.keywords:
+                i.add_marker(skip)

@@ -102,3 +102,13 @@ def test_real_board_baseline(baseline):
 
 def test_every_pass_has_evidence(baseline):
     assert all(r.evidence for r in baseline if r.status == "PASS")
+
+
+def test_decoupling_part_without_board_pads_needs_review():
+    """A schematic-only IC (no footprint on the board) is reported, never a crash (found by mutation 4)."""
+    from app.rules.engine import Context, load_rules, run
+    m = model({"U1": "IC", "C1": "100n"}, [("U1", "1", "VCC", "power_in", "+3V3"), ("U1", "2", "GND", "power_in", "GND"),
+                                          ("C1", "1", "", "passive", "+3V3"), ("C1", "2", "", "passive", "GND")])
+    m.pads = {"C1.1": {"x": 0, "y": 0}, "C1.2": {"x": 1, "y": 0}}
+    res = run(Context(model=m, ref={}, run_id="t", root="."), load_rules(only={"decoupling"}))
+    assert [r.status for r in res] == ["NEEDS-REVIEW"] and "no pad" in res[0].message
