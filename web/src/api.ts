@@ -68,5 +68,21 @@ export async function api<T = any>(path: string, init?: RequestInit): Promise<T>
   return r.json();
 }
 
+/** Open a report PDF: a verify run's own report, or a fresh check/board report. */
+export async function openReport(kind: string, scope?: string) {
+  const win = window.open("", "_blank");  // opened synchronously so popup blockers allow it
+  try {
+    let id: string | undefined;
+    if (kind === "verify" && scope) id = (await api<ReportRow[]>(`/api/reports?kind=verify&scope=${encodeURIComponent(scope)}`))[0]?.id;
+    if (!id) id = (await post<{ id: string }>("/api/reports", { kind, scope })).id;
+    if (win) win.location.href = `/api/reports/${id}/pdf`;
+  } catch (e) {
+    win?.close();
+    throw e;
+  }
+}
+
+export type ReportRow = { id: string; kind: string; scope: string | null; title: string; counts: Record<string, number>; created_by: string; created_at: string };
+
 export const post = <T = any>(path: string, body?: unknown) =>
   api<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });

@@ -259,6 +259,20 @@ class Job(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class Report(Base):
+    """A generated report (HTML + PDF under DATA_DIR/reports/<id>/)."""
+    __tablename__ = "report"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16))  # verify | board | check | block
+    scope: Mapped[str | None] = mapped_column(String(48), index=True)  # check id, block key, verify run id
+    version_id: Mapped[str | None] = mapped_column(String(16))
+    git_hash: Mapped[str | None] = mapped_column(String(40))
+    run_ids: Mapped[dict] = mapped_column(JSON, default=dict)  # verify / erc / drc run ids used
+    summary: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class RuleResult(Base):
     """One rule outcome in a verification run (app.rules.engine.Result, persisted)."""
     __tablename__ = "rule_result"

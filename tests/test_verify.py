@@ -59,3 +59,36 @@ def test_feed_collapses_rule_findings_under_the_verify_run(verified):
     assert run["title"].startswith("VERIFY:") and run["verdict"] == "FAIL" and run["evidence"][0]["run_id"] == verified[1]
     rule = [i for i in feed if i.get("source") == "rule"]
     assert rule and all(i["group"] == "rule" for i in rule)
+
+
+def test_reports_pdf_sections_and_api(verified):
+    import os
+    import subprocess
+    from app import report
+    from app.core.db import session
+    from app.core.models import Report
+    with session() as s:
+        rid = verified[1]
+        auto = s.scalar(select(Report).where(Report.kind == "verify", Report.scope == rid))
+        assert auto is not None and s.get(ToolRun, rid).summary["report"] == auto.id  # one report per verification run
+        board = report.create(s, "board", user="test-verify")
+        check = report.create(s, "check", "PWR-05", user="test-verify")
+        with pytest.raises(ValueError):
+            report.create(s, "check", "NOPE-1")
+    html = open(report.path(board, "html"), encoding="utf-8").read()
+    for section in ("Inputs", "Method", "Checks (111)", "Recommended fixes", "Assumptions and estimates", "All rule results",
+                    "PASS spot-check list", "mainboard.kicad_pcb", "Board snapshot"):
+        assert section in html, section
+    pages = subprocess.run(["pdfinfo", report.path(board, "pdf")], capture_output=True, text=True).stdout
+    assert int(pages.split("Pages:")[1].split()[0]) > 1
+    chk = open(report.path(check, "html"), encoding="utf-8").read()
+    assert "Check PWR-05" in chk and "Checks (1)" in chk and "hotswap_current_limit" in chk
+    from app.api import app
+    with TestClient(app, base_url="https://testserver") as c:
+        assert c.get(f"/api/reports/{board}/pdf").status_code == 401
+        c.post("/api/login", json={"name": "prof", "password": "a long enough password"}, headers={"cf-connecting-ip": "192.0.2.61"})
+        r = c.get(f"/api/reports/{board}/pdf")
+        assert r.status_code == 200 and r.content[:4] == b"%PDF"
+        assert c.get("/api/reports/..%2F..%2Fetc/pdf").status_code == 404
+        assert any(x["id"] == check for x in c.get("/api/reports", params={"kind": "check"}).json())
+        assert c.post("/api/reports", json={"kind": "nope"}).status_code == 422

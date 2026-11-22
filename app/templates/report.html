@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{{ title }}</title>
+<style>
+  @page { size: A4; margin: 14mm 12mm; @bottom-right { content: "{{ id }} · page " counter(page) " of " counter(pages); font-size: 7pt; color: #666; } }
+  body { font-family: "DejaVu Sans", sans-serif; font-size: 8.5pt; color: #111; }
+  h1 { font-size: 15pt; margin: 0 0 2mm; } h2 { font-size: 11pt; margin: 6mm 0 2mm; border-bottom: 0.4pt solid #999; }
+  table { border-collapse: collapse; width: 100%; } th, td { text-align: left; vertical-align: top; padding: 1mm 1.5mm; border-bottom: 0.3pt solid #ddd; }
+  th { font-weight: 600; background: #f3f4f6; } .mono { font-family: "DejaVu Sans Mono", monospace; font-size: 7.5pt; }
+  .PASS { color: #047857; font-weight: 600; } .FAIL { color: #b91c1c; font-weight: 600; } .NEEDS-REVIEW { color: #b45309; font-weight: 600; } .BLOCKED { color: #6d28d9; font-weight: 600; }
+  .ev { font-size: 7.5pt; color: #374151; margin: 0.5mm 0 0; } .ex { color: #555; font-style: italic; } .muted { color: #666; }
+  .ai { color: #555; } img.board { width: 100%; border: 0.3pt solid #ccc; }
+</style></head><body>
+<h1>{{ title }}</h1>
+<p class="muted">Report {{ id }} · {{ created_at.strftime("%Y-%m-%d %H:%M UTC") }} · by {{ created_by }} · design version {{ version.id }}{% if version.git_hash %} · git {{ version.git_hash[:10] }}{% endif %}</p>
+<p>Evidence labels: <b>TOOL-VERIFIED</b> (a tool run, with its run id), <b>DATASHEET-CITED</b> (file, page, exact or series match),
+<b>AI-REASONING</b> (never a pass). Results that depend on an estimate are NEEDS-REVIEW unless the margin is at least 30 %.</p>
+
+<h2>Summary</h2>
+<p>Rule results{% if scope %} in scope{% endif %}: {% for k, n in counts.items() if n %}<span class="{{ k }}">{{ n }} {{ k }}</span>{% if not loop.last %}, {% endif %}{% endfor %}{% if not results %}none (no verification run yet){% endif %}.
+Open findings in scope: {{ findings|length }}.</p>
+
+<h2>Inputs</h2>
+<p>KiCad sources the rule model is built from:</p>
+<table><tr><th>File</th><th>md5</th></tr>
+{% for f in model_inputs %}<tr><td class="mono">{{ f.path }}</td><td class="mono">{{ f.md5 }}</td></tr>{% endfor %}
+</table>
+<p>Design package files checked against the reference at ingest:</p>
+<table><tr><th>Input</th><th>File</th><th>md5</th><th>Matches the reference</th></tr>
+{% for f in version.source_md5 %}<tr><td>{{ f.label }}</td><td class="mono">{{ f.path }}</td><td class="mono">{{ f.actual }}</td><td class="{{ 'PASS' if f.ok else 'FAIL' }}">{{ "yes" if f.ok else "no (expected " ~ f.expected ~ ")" }}</td></tr>{% endfor %}
+</table>
+
+<h2>Method</h2>
+<p>Verification run {{ ver.id if ver else "none" }} ({{ ver.tool_version if ver else "" }}) · ERC {{ run_ids.erc or "not run" }} · DRC {{ run_ids.drc or "not run" }} · kicad-cli {{ kicad }}.
+The model is built from the KiCad sources (netlist export + board file); schematic-reference.json is used for enrichment only.</p>
+<table><tr><th>Rule</th><th>Method</th><th>What it checks</th></tr>
+{% for r in rules %}<tr><td class="mono">{{ r.id }}</td><td class="mono">{{ r.method }}</td><td>{{ r.description }}</td></tr>{% endfor %}
+</table>
+
+<h2>Checks ({{ checks|length }})</h2>
+<table><tr><th>Check</th><th>Status</th><th>How</th><th>Text</th></tr>
+{% for c in checks %}<tr><td class="mono">{{ c.id }}</td><td class="{{ c.status }}">{{ c.status }}</td>
+<td>{% if c.method == "rules" %}rules: {{ c.rules|join(", ") }}{% elif c.method == "prototype" %}measure on the prototype{% else %}human review (evidence pre-gathered){% endif %}</td>
+<td>{{ c.text }}</td></tr>{% endfor %}
+</table>
+
+{% if findings %}<h2>Open findings ({{ findings|length }})</h2>
+<table><tr><th>ID</th><th>Verdict</th><th>Finding and evidence</th></tr>
+{% for f in findings %}<tr><td class="mono">{{ f.id }}</td><td class="{{ f.verdict }}">{{ f.verdict }}<br><span class="muted">{{ f.severity }} · {{ f.status|lower }}</span></td>
+<td>{{ f.title }}{% if f.note %}<div class="ai">{{ f.note }}</div>{% endif %}
+{% for e in f.evidence %}<div class="ev"><b>{{ e.label }}</b> {{ e.where }}{% if e.excerpt %}: <span class="ex">“{{ e.excerpt }}”</span>{% endif %}</div>{% endfor %}</td></tr>{% endfor %}
+</table>{% endif %}
+
+{% if snapshot %}<h2>Board snapshot: located findings</h2>
+<img class="board" src="board.svg" alt="Board outline and courtyards with numbered markers at the located findings">
+<table>{% for l in located %}<tr><td class="mono">{{ l.n }}</td><td class="mono">{{ l.id }}</td><td>{{ l.title }} ({{ l.count }} location{{ "s" if l.count != 1 }})</td></tr>{% endfor %}</table>
+{% endif %}
+
+{% if fails %}<h2>Recommended fixes</h2>
+<table><tr><th>Rule</th><th>Result</th><th>Suggestion</th></tr>
+{% for r in fails %}<tr><td class="mono">{{ r.rule }}</td><td>{{ r.message }}</td><td class="ai">{{ r.fix or "AI reasoning: see the result; no automatic suggestion" }}</td></tr>{% endfor %}
+</table>{% endif %}
+
+{% if assumptions %}<h2>Assumptions and estimates</h2>
+<ul>{% for a in assumptions %}<li>{{ a }}</li>{% endfor %}</ul>{% endif %}
+
+{% if erc or drc %}<h2>ERC / DRC</h2>
+{% for name, r in (("ERC", erc), ("DRC", drc)) if r and r.all_checks_on %}
+<p><b>{{ name }}</b> run {{ r.run_id }}: {{ r.needs_attention }} need attention of {{ r.total }} with all checks on (project settings: {{ r.project_settings.needs_attention }} of {{ r.project_settings.total }}).</p>
+<table><tr><th>Group</th><th>Type</th><th>Count</th><th>Attention</th><th>Why</th></tr>
+{% for g, x in r.all_checks_on.items() %}{% for t in x.by_type %}<tr><td>{{ g }}</td><td class="mono">{{ t.type }}</td><td>{{ t.count }}</td><td class="{{ 'FAIL' if t.attention else '' }}">{{ t.attention }}</td><td>{{ t.why or "" }}</td></tr>{% endfor %}{% endfor %}
+</table>{% endfor %}{% endif %}
+
+<h2>All rule results ({{ results|length }})</h2>
+<table><tr><th>Rule</th><th>Status</th><th>Result</th></tr>
+{% for r in results %}<tr><td class="mono">{{ r.rule }}{% if r.checks %}<br>{{ r.checks|join(", ") }}{% endif %}</td><td class="{{ r.status }}">{{ r.status }}</td>
+<td>{{ r.message }}{% if r.margin is not none %} <span class="muted">(margin {{ "%.1f"|format(r.margin * 100) }} %)</span>{% endif %}</td></tr>{% endfor %}
+</table>
+
+{% if passes %}<h2>PASS spot-check list ({{ passes|length }})</h2>
+<p>Every PASS with its full evidence, so the reviewer can spot-check each one.</p>
+<table><tr><th>Rule</th><th>PASS and evidence</th></tr>
+{% for r in passes %}<tr><td class="mono">{{ r.rule }}{% if r.checks %}<br>{{ r.checks|join(", ") }}{% endif %}</td>
+<td>{{ r.message }}{% if r.margin is not none %} <span class="muted">(worst-case margin {{ "%.1f"|format(r.margin * 100) }} %)</span>{% endif %}
+{% for e in r.evidence %}<div class="ev"><b>{{ e.label }}</b> {{ e.where }}{% if e.excerpt %}: <span class="ex">“{{ e.excerpt }}”</span>{% endif %}</div>{% endfor %}
+{% for a in r.estimates %}<div class="ev muted">{{ a }}</div>{% endfor %}</td></tr>{% endfor %}
+</table>{% endif %}
+</body></html>

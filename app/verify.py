@@ -94,4 +94,15 @@ def _run(rid, vid, erc_sm, model):
                      "fixed": len(fixed), "erc_run": erc_sm and erc_sm["run_id"],
                      "by_rule": {rule.id: {st: n for st in STATUSES if (n := sum(1 for x in results if x.rule_id == rule.id and x.status == st))}
                                  for rule in rules}}
+    try:  # one report per verification run; a report failure must not lose the run
+        from app import report
+        with session() as s:
+            rep = report.create(s, "verify", rid, user="system")
+    except Exception as e:
+        rep = None
+        with session() as s:
+            s.get(ToolRun, rid).summary = {**s.get(ToolRun, rid).summary, "report_error": str(e)[:500]}
+    with session() as s:
+        if rep:
+            s.get(ToolRun, rid).summary = {**s.get(ToolRun, rid).summary, "report": rep}
     return rid

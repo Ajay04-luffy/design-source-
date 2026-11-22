@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FeedItem, post, RunView } from "./api";
+import { FeedItem, openReport, post, RunView } from "./api";
 import { EvidenceLine, VerdictBadge } from "./Badges";
 
 const when = (at: string) => new Date(at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
@@ -164,8 +164,11 @@ function Card({ i, active, onSelect, reload }: { i: FeedItem; active: boolean; o
             Comment
           </button>
         )}
-        {i.kind !== "note" && (
-          <button disabled title="Reports arrive in Phase 2" className="rounded border border-zinc-200 px-2 py-0.5 text-zinc-400 dark:border-zinc-800">
+        {(i.check_id || (i.kind === "tool_run" && i.id.startsWith("verify-"))) && (
+          <button
+            onClick={() => (i.check_id ? openReport("check", i.check_id) : openReport("verify", i.id)).catch((e) => setErr(e.message))}
+            className="rounded border border-zinc-300 px-2 py-0.5 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+          >
             Report PDF
           </button>
         )}

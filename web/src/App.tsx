@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { api, Envelope, FeedItem, post, Unauthorized } from "./api";
+import { api, Envelope, FeedItem, openReport, post, ReportRow, Unauthorized } from "./api";
 import { EvidenceLine, VerdictBadge } from "./Badges";
 import Feed from "./Feed";
 import Viewer, { Highlight } from "./Viewer";
@@ -95,6 +95,7 @@ function Main({ me, onLogout }: { me: string; onLogout: () => void }) {
   const [hl, setHl] = useState<Highlight>({ refs: init.refs, nets: init.nets, finding: init.finding, seq: 0 });
   const [selected, setSelected] = useState<string | null>(init.finding ? `finding:${init.finding}` : null);
   const [check, setCheck] = useState<string | null>(init.check);
+  const [reports, setReports] = useState(false);
   const [err, setErr] = useState("");
 
   const guard = useCallback((p: Promise<any>) => p.catch((e) => (e instanceof Unauthorized ? onLogout() : setErr(e.message))), [onLogout]);
@@ -146,7 +147,7 @@ function Main({ me, onLogout }: { me: string; onLogout: () => void }) {
           </div>
         )}
         <div className="ml-auto flex items-center gap-2 text-sm">
-          <button disabled title="Reports arrive in Phase 2" className={btn}>Reports</button>
+          <button className={btn} onClick={() => setReports(!reports)} aria-expanded={reports}>Reports</button>
           <a href="/help/connector" className="text-sky-700 underline dark:text-sky-400">Open in Claude</a>
           <span className="text-zinc-500">{me}</span>
           <button className={btn} onClick={() => post("/api/logout").finally(onLogout)}>Log out</button>
@@ -169,6 +170,7 @@ function Main({ me, onLogout }: { me: string; onLogout: () => void }) {
               </label>
             </div>
           </div>
+          {reports && <ReportsPanel onClose={() => setReports(false)} guard={guard} />}
           {check && <CheckPanel id={check} onClose={() => setCheck(null)} onShow={show} reload={loadFeed} guard={guard} />}
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
             <Feed items={feed} selected={selected} reload={loadFeed} onSelect={(i) => show(i.refs, i.nets, i.target)} />
@@ -290,6 +292,53 @@ function CheckPanel({ id, onClose, onShow, reload, guard }: {
   );
 }
 
+function ReportsPanel({ onClose, guard }: { onClose: () => void; guard: (p: Promise<any>) => Promise<any> }) {
+  const [rows, setRows] = useState<ReportRow[]>([]);
+  const [kind, setKind] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => guard(api<ReportRow[]>(`/api/reports${kind ? `?kind=${kind}` : ""}`).then(setRows)), [kind, guard]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  const board = () => {
+    setBusy(true);
+    guard(openReport("board").then(load)).finally(() => setBusy(false));
+  };
+  return (
+    <div className="max-h-[45%] overflow-y-auto border-b border-zinc-200 bg-zinc-50 p-3 text-sm dark:border-zinc-800 dark:bg-zinc-900/50">
+      <div className="flex items-center gap-2">
+        <span className="font-medium">Reports</span>
+        <label className="sr-only" htmlFor="rep-kind">Kind</label>
+        <select id="rep-kind" value={kind} onChange={(e) => setKind(e.target.value)} className="rounded border border-zinc-300 bg-transparent px-1 py-0.5 text-xs dark:border-zinc-700">
+          <option value="">all kinds</option>
+          <option value="verify">verification runs</option>
+          <option value="board">whole board</option>
+          <option value="check">checks</option>
+          <option value="block">blocks</option>
+        </select>
+        <button className={btn} onClick={board} disabled={busy}>{busy ? "Building…" : "New whole-board report"}</button>
+        <button onClick={onClose} className="ml-auto text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100" aria-label="Close reports">✕</button>
+      </div>
+      <table className="mt-2 w-full text-xs">
+        <thead className="text-left text-zinc-500">
+          <tr><th className="font-normal">Report</th><th className="font-normal">Results</th><th className="font-normal">By</th><th className="font-normal">When</th></tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td className="py-0.5 pr-2"><a className="text-sky-700 underline dark:text-sky-400" href={`/api/reports/${r.id}/pdf`} target="_blank" rel="noreferrer">{r.title}</a></td>
+              <td className="pr-2">{Object.entries(r.counts ?? {}).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(", ") || "-"}</td>
+              <td className="pr-2">{r.created_by}</td>
+              <td>{new Date(r.created_at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}</td>
+            </tr>
+          ))}
+          {!rows.length && <tr><td colSpan={4} className="py-1 text-zinc-500">No reports yet.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Blocks({ blocks, onCheck, guard }: { blocks: Block[]; onCheck: (id: string) => void; guard: (p: Promise<any>) => Promise<any> }) {
   const [open, setOpen] = useState<string | null>(null);
   const [rows, setRows] = useState<CheckRow[]>([]);
@@ -316,6 +365,13 @@ function Blocks({ blocks, onCheck, guard }: { blocks: Block[]; onCheck: (id: str
                 </span>
               </td>
             </tr>
+            {open === b.key && (
+              <tr className="bg-zinc-50 text-xs dark:bg-zinc-900/60">
+                <td colSpan={3} className="px-5 pt-1">
+                  <button className="underline text-sky-700 dark:text-sky-400" onClick={() => guard(openReport("block", b.key))}>Block report PDF</button>
+                </td>
+              </tr>
+            )}
             {open === b.key &&
               rows.map((c) => (
                 <tr key={c.id} className="bg-zinc-50 text-xs dark:bg-zinc-900/60">

@@ -13,7 +13,8 @@ from starlette.middleware.sessions import SessionMiddleware
 from app import auth, services
 from app.core.db import DATA_DIR, SessionLocal, init_db
 from app.core.evidence import cap
-from app.core.models import (AuditLog, Block, Check, CheckResult, Component, Finding, Net, Pin, ReviewAction, ToolRun)
+from app.core.models import (AuditLog, Block, Check, CheckResult, Component, Finding, Net, Pin, Report, ReviewAction,
+                             ToolRun)
 from app.worker import enqueue_once
 
 DOCS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs")
@@ -317,6 +318,42 @@ def review(target: str, body: Review, u=Depends(user), s=Depends(db)):
     if kind == "finding" and body.action in ("accept", "reject"):
         exists.status = "ACCEPTED" if body.action == "accept" else "REJECTED"
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- reports
+
+@app.get("/api/reports")
+def reports(kind: str | None = None, scope: str | None = None, limit: int = 50, u=Depends(user), s=Depends(db)):
+    q = select(Report).order_by(Report.created_at.desc()).limit(min(limit, 200))
+    if kind:
+        q = q.where(Report.kind == kind)
+    if scope:
+        q = q.where(Report.scope == scope)
+    return [{"id": r.id, "kind": r.kind, "scope": r.scope, "title": r.summary.get("title"), "counts": r.summary.get("counts"),
+             "created_by": r.created_by, "created_at": r.created_at, "run_ids": r.run_ids} for r in s.scalars(q)]
+
+
+class NewReport(BaseModel):
+    kind: str
+    scope: str | None = None
+
+
+@app.post("/api/reports")
+def new_report(body: NewReport, u=Depends(user), s=Depends(db)):
+    from app import report
+    try:
+        return {"id": report.create(s, body.kind, body.scope, user=u)}
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.get("/api/reports/{rid}/pdf")
+def report_pdf(rid: str, u=Depends(user)):
+    from app import report
+    p = report.path(rid, "pdf")
+    if not p:
+        raise HTTPException(404, "no such report")
+    return FileResponse(p, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{os.path.basename(rid)}.pdf"'})
 
 
 @app.post("/api/runs/{kind}")
