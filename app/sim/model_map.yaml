@@ -46,6 +46,7 @@ TPS54560:
 TPS2493:
   kind: vendor
   match: TPS2493
+  not_for_checks: "ngspice smooths the corners of this model's PSpice TABLE sources (gate drive: -4.0 mA instead of +22 uA), so the hot-swap never starts; checks use TPS2493_TR (syntax-translated) or TPS2493_BEH"
   dir: TPS2493
   subckt: TPS2493
   ngbehavior: psa
@@ -139,3 +140,149 @@ BSC070N10NS5:
       print rds_mohm
       .endc
       .end
+
+# --- TPS2493 hot-swap for checks (owner decision 22 Nov 2026): the syntax-translated vendor model decides when it passes
+# its validations; otherwise the behavioral model decides, as an estimate. Both face the same three cited figures.
+_tps2493_pins: &tps2493_pins {VREF: "2", FLT_B: "9", NC: "10", OV: "5", GATE: "12", PG_B: "8", PROG: "3", TIMER: "4",
+                              VCC: "14", IMON: "6", SENSE: "13", UVEN: "1", OUT: "11", GND: "7"}
+_tps2493_validations: &tps2493_validations
+  - id: current_limit
+    figure: current-limit threshold V(VCC-SENSE) without power limiting, VPROG = 4 V, VSENSE = VOUT
+    cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VPROG = 4 V; VSENSE = VOUT 45 50 55"}
+    measure: vth_mv
+    accept: [45, 55]
+    tolerance: "datasheet min-max, 45-55 mV"
+    bench_notes: "VCC 48 V; V(VCC-SENSE) ramped 0-100 mV in 10 ms; OUT = SENSE; GATE held 7 V above OUT; threshold = where the gate current reverses"
+    bench: |
+      * TPS2493 current-limit threshold
+      .include {lib}
+      VCC VCC 0 48
+      VX VCC SENSE PWL(0 0 10m 0.1)
+      VOS SENSE OUT 0
+      VPROG PROG 0 4
+      VUV UV 0 2.5
+      VOV OVN 0 0
+      VTIM TIM 0 0
+      VG GATE OUT 7
+      RREF REF 0 100k
+      XU REF FLT NC OVN GATE PG PROG TIM VCC IMON SENSE UV OUT 0 {subckt}
+      .tran 5u 10m
+      .control
+      run
+      meas tran tx WHEN i(vg)=0
+      let vth_mv = tx * 1e4
+      print vth_mv
+      .endc
+      .end
+  - id: gate_current
+    figure: GATE sourcing current, VSENSE = VVCC, V(GATE-OUT) = 7 V, UVEN high
+    cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 4, match: exact, excerpt: "GATE sourcing current VSENSE = VVCC; V(GATE-OUT) = 7 V; VUVEN = Hi 15 22 35"}
+    measure: ig_ua
+    accept: [15, 35]
+    tolerance: "datasheet min-max, 15-35 uA"
+    bench_notes: "VCC = SENSE = 48 V, OUT 40 V, GATE held 7 V above OUT, PROG 4 V"
+    bench: |
+      * TPS2493 gate sourcing current
+      .include {lib}
+      VCC VCC 0 48
+      VS VCC SENSE 0
+      VO OUT 0 40
+      VPROG PROG 0 4
+      VUV UV 0 2.5
+      VOV OVN 0 0
+      VTIM TIM 0 0
+      VG GATE OUT 7
+      RREF REF 0 100k
+      XU REF FLT NC OVN GATE PG PROG TIM VCC IMON SENSE UV OUT 0 {subckt}
+      .tran 5u 2m
+      .control
+      run
+      meas tran ig FIND i(vg) AT=2m
+      let ig_ua = ig * 1e6
+      print ig_ua
+      .endc
+      .end
+  - id: power_limit
+    figure: current-limit threshold with power limiting, VPROG = 0.9 V, VOUT = 30 V, VVCC = 48 V
+    cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VPROG = 0.9 V; VOUT = 30 V; VVCC = 48 V 17 25 33"}
+    measure: vth_mv
+    accept: [17, 33]
+    tolerance: "datasheet min-max, 17-33 mV"
+    bench_notes: "VCC 48 V, OUT 30 V, PROG 0.9 V; V(VCC-SENSE) ramped 0-100 mV in 10 ms; threshold = where the gate current reverses"
+    bench: |
+      * TPS2493 power-limit threshold
+      .include {lib}
+      VCC VCC 0 48
+      VX VCC SENSE PWL(0 0 10m 0.1)
+      VO OUT 0 30
+      VPROG PROG 0 0.9
+      VUV UV 0 2.5
+      VOV OVN 0 0
+      VTIM TIM 0 0
+      VG GATE OUT 7
+      RREF REF 0 100k
+      XU REF FLT NC OVN GATE PG PROG TIM VCC IMON SENSE UV OUT 0 {subckt}
+      .tran 5u 10m
+      .control
+      run
+      meas tran tx WHEN i(vg)=0
+      let vth_mv = tx * 1e4
+      print vth_mv
+      .endc
+      .end
+
+TPS2493_TR:
+  kind: vendor
+  label: "vendor model, syntax-translated"
+  match: TPS2493
+  priority: 2
+  dir: TPS2493
+  file: model_translated.lib
+  subckt: TPS2493
+  ngbehavior: psa
+  pins: *tps2493_pins
+  validations: *tps2493_validations
+
+TPS2493_BEH:
+  kind: behavioral
+  label: "behavioral model (estimate)"
+  match: TPS2493
+  priority: 1
+  subckt: TPS2493_BEH
+  pins: *tps2493_pins
+  # Simplifications (named): no fault retry (the fault latches), IMON and PG not modelled, gate clamp at the middle of
+  # the cited 12-16 V range, 1 mV transition of the gate amplifier.
+  params:
+    vref: {value: 4.0, cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "Reference voltage 0 ≤ IVREF ≤ 1 mA 3.9 4 4.1"}}
+    uvlo: {value: 8.4, cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VVCC turn on Rising 8.4 8.8"}}
+    uven: {value: 1.35, cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "UVEN rising 1.31 1.35 1.39"}}
+    ov: {value: 1.35, cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 4, match: exact, excerpt: "OV rising 1.31 1.35 1.39"}}
+    vcl: {value: 0.050, cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VPROG = 4 V; VSENSE = VOUT 45 50 55"}}
+    # power limit: V(VCC-SENSE) = VPROG / (k x VDS); k = 2 from this row: 2.4 V / (2 x 48 V) = 25 mV
+    plim_k: {value: 2, cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VPROG = 2.4 V; VOUT = 0 V; VVCC = 48 V 17 25 33"}}
+    igate: {value: 22e-6, cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 4, match: exact, excerpt: "GATE sourcing current VSENSE = VVCC; V(GATE-OUT) = 7 V; VUVEN = Hi 15 22 35"}}
+    igate_off: {value: 2.4e-3, cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 4, match: exact, excerpt: "VUVEN = Lo; VGATE = VVCC 1.8 2.4 2.8"}}
+    isink: {value: 0.125, cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 4, match: exact, excerpt: "75 125 250"}}
+    vclamp: {value: 14, estimate: "middle of the cited 12-16 V range (no typical given)", cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 4, match: exact, excerpt: "GATE output 12 16"}}
+    itimer: {value: 27e-6, cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VTIMER = 0 V; TJ = 25°C 22 27 32"}}
+    itsink: {value: 2.7e-6, cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VTIMER = 5 V; TJ = 25°C 2.1 2.7 3.1"}}
+    vtimer: {value: 4.0, note: "typical printed as '40' in the datasheet: read as 4.0 V between 3.9 and 4.1", cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "TIMER upper threshold 3.9 40 4.1"}}
+  template: |
+    .subckt TPS2493_BEH VREF FLT_B NC OV GATE PG_B PROG TIMER VCC IMON SENSE UVEN OUT GND
+    VR VRI GND {vref}
+    RR VRI VREF 10
+    BEN EN GND V = (V(VCC,GND) > {uvlo}) * (V(UVEN,GND) > {uven}) * (V(OV,GND) < {ov}) * (V(F,GND) < 0.5)
+    BLIM LIM GND V = min({vcl}, max(V(PROG,GND), 0) / ({plim_k} * max(V(SENSE,OUT), 1e-3)))
+    BG GND GATE I = V(EN,GND) > 0.5 ? max(-{isink}, min({igate}, {igate} / 1e-3 * (V(LIM,GND) - V(VCC,SENSE)))) : -min({igate_off}, max(V(GATE,GND), 0))
+    BGC GATE OUT I = max(V(GATE,OUT) - {vclamp}, 0)
+    BT GND TIMER I = V(VCC,SENSE) > 0.98 * V(LIM,GND) ? {itimer} : -{itsink} * (V(TIMER,GND) > 0)
+    BF FS GND V = (V(TIMER,GND) > {vtimer}) + (V(F,GND) > 0.5) > 0 ? 1 : 0
+    RF FS F 1k
+    CF F GND 1n
+    BFL FLT_B GND I = V(F,GND) > 0.5 ? V(FLT_B,GND) / 100 : 0
+    RIM IMON GND 1g
+    RPG PG_B GND 1g
+    RNC NC GND 1g
+    RPR PROG GND 1g
+    .ends
+  validations: *tps2493_validations

@@ -2,6 +2,7 @@
 # Host side: download the vendor SPICE models listed in scripts/model-sources.tsv into data/models/<MPN>/
 # (gitignored: vendor licence terms, not redistributed). The app itself never goes online.
 # Each zip must match its pinned sha256; PSpice-encrypted models are refused (ngspice can't run them).
+# Then app/sim/translate.py writes syntax-only ngspice translations (e.g. data/models/TPS2493/model_translated.lib + diff).
 # Afterwards, run the model validations in the container:  docker compose exec api python -m app.sim.validate
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,4 +26,6 @@ EOF
   echo "OK       $mpn -> $dst/model.lib"; ok=$((ok+1))
 done < scripts/model-sources.tsv
 echo "$ok fetched, $bad failed or refused"
+# syntax-only translations for ngspice (app/sim/translate.py: every number unchanged; output and diff stay in data/)
+python3 app/sim/translate.py data/models
 [ "$bad" = 0 ]

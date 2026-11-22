@@ -40,7 +40,7 @@ def tolerance(letter, value_text):
     return (float(t.group(1)) / 100, None) if t else (DEFAULT_TOL[letter], f"ESTIMATE: {letter} tolerance ±{DEFAULT_TOL[letter]:.0%} where the value prints none")
 
 
-def extract(m, refs, bindings=None, seed=None):
+def extract(m, refs, bindings=None, seed=None, session=None):
     """-> {"netlist": text (no analysis), "files": {name: text}, "models": [model ids], "nodes": {net: node},
     "sources": {net: binding source name}, "estimates": [...]}. With a seed, every passive is drawn uniformly
     within its tolerance (Monte Carlo); the draw is reproducible from the seed."""
@@ -68,7 +68,7 @@ def extract(m, refs, bindings=None, seed=None):
                     est.append(note)
             lines.append(f"{PASSIVE[letter]}{ref} {node(pins[0]['net'])} {node(pins[1]['net'])} {v:g}")
             continue
-        mid = models.for_part(part["value"])
+        mid = models.for_part(part["value"], session)  # with a session: the highest-priority validated model decides
         if mid is None:
             raise ValueError(f"{ref} ({part['value']}): no model in app/sim/model_map.yaml: add a vendor or behavioral model")
         spec = models.model_map()[mid]

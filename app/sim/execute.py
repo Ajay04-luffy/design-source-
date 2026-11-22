@@ -125,7 +125,8 @@ def _run(spec, h, rid, scenario_id, m):
     values = {meas.name: [] for meas in spec.measurements}
     est, plot, used, logs = [], None, [], []
     for label, bindings, seed in variants(spec):
-        x = netlist.extract(m, spec.refs, bindings, seed=seed)
+        with session() as s:
+            x = netlist.extract(m, spec.refs, bindings, seed=seed, session=s)
         used = used or x["models"]
         est += [e for e in x["estimates"] if e not in est]
         probes = list({p.label(): p for p in spec.probes + [meas.probe for meas in spec.measurements]}.values())
