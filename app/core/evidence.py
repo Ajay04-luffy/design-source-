@@ -1,5 +1,7 @@
 """The result envelope every tool returns. Evidence rules are enforced here, server-side:
 - a PASS needs at least one TOOL-VERIFIED item with a run_id or one DATASHEET-CITED item with a location;
+- DATASHEET-CITED is only for vendor documents (docs/datasheets/, hw/ref/); the design package's own documents
+  (schematic reference, notes, scripts) are DESIGN-NOTE: context only, never enough for a PASS;
 - excerpts from licensed documents are capped; whole files are never returned;
 - explain_to_user is generated from the evidence, never written by the caller."""
 import json
@@ -15,7 +17,7 @@ RESULT_MAX_BYTES = 8000
 
 
 class Evidence(BaseModel):
-    label: Literal["TOOL-VERIFIED", "DATASHEET-CITED"]
+    label: Literal["TOOL-VERIFIED", "DATASHEET-CITED", "DESIGN-NOTE"]
     tool: str | None = None          # TOOL-VERIFIED: ingest | erc | drc
     run_id: str | None = None
     file: str | None = None          # DATASHEET-CITED: document path inside the design package
@@ -28,9 +30,19 @@ class Evidence(BaseModel):
     def located(self):
         if self.label == "TOOL-VERIFIED" and not self.run_id:
             raise ValueError("TOOL-VERIFIED evidence needs a run_id")
-        if self.label == "DATASHEET-CITED" and not (self.file and (self.page or self.section)):
-            raise ValueError("DATASHEET-CITED evidence needs a file and a page or section")
+        if self.label != "TOOL-VERIFIED" and not (self.file and (self.page or self.section)):
+            raise ValueError(f"{self.label} evidence needs a file and a page or section")
+        if self.label == "DATASHEET-CITED" and not is_vendor(self.file):
+            self.label, self.match = "DESIGN-NOTE", None  # one place decides, so no caller can mislabel a design note
         return self
+
+
+VENDOR_DOCS = ("docs/datasheets/", "hw/ref/")
+PROOF = ("TOOL-VERIFIED", "DATASHEET-CITED")  # labels that can support a PASS
+
+
+def is_vendor(file):
+    return (file or "").startswith(VENDOR_DOCS)
 
 
 class Envelope(BaseModel):
@@ -43,8 +55,8 @@ class Envelope(BaseModel):
 
     @model_validator(mode="after")
     def no_unsupported_pass(self):
-        if self.verdict == "PASS" and not self.evidence:
-            raise ValueError("a PASS needs tool or citation evidence")
+        if self.verdict == "PASS" and not any(e.label in PROOF for e in self.evidence):
+            raise ValueError("a PASS needs tool or datasheet evidence (design notes don't count)")
         return self
 
 
@@ -69,7 +81,7 @@ def ev_line(e):
     if e.label == "TOOL-VERIFIED":
         return f"TOOL-VERIFIED {e.tool} {e.run_id}"
     where = f"p. {e.page}" if e.page else e.section or ""
-    return f"DATASHEET-CITED {e.file} {where}" + (f" ({e.match} match)" if e.match else "")
+    return f"{e.label} {e.file} {where}" + (f" ({e.match} match)" if e.match else "")
 
 
 def view_url(refs=(), nets=(), check=None, finding=None):
@@ -86,12 +98,15 @@ def explain(evidence, doc_notes=(), extra=()):
         lines.append("No tool run or citation backs this result: anything you add is AI reasoning; label it so and never call it a pass.")
     if any(e.label == "TOOL-VERIFIED" for e in evidence):
         lines.append("Facts marked TOOL-VERIFIED come from deterministic tools (netlist parse, ERC, DRC); quote them with their run_id.")
+    if any(e.label == "DESIGN-NOTE" for e in evidence):
+        lines.append("DESIGN-NOTE items are the designer's own documents (schematic reference, notes, scripts): context only. "
+                     "Say 'the design notes say'; never present them as verified or as a datasheet value.")
     if any(e.match == "series" for e in evidence):
         lines.append("Some citations are series-level datasheets: don't state exact-part ratings from them; say 'series datasheet'.")
     lines.extend(doc_notes)
     lines.extend(extra)
-    lines.append("Put an evidence label next to each claim: TOOL-VERIFIED (run_id), DATASHEET-CITED (file, page, match) "
-                 "or AI reasoning. Start any recommendation or prioritisation of your own with 'AI reasoning:'. "
+    lines.append("Put an evidence label next to each claim: TOOL-VERIFIED (run_id), DATASHEET-CITED (file, page, match), "
+                 "DESIGN-NOTE (context only) or AI reasoning. Start any recommendation or prioritisation of your own with 'AI reasoning:'. "
                  "Give the user the view_url.")
     return " ".join(dict.fromkeys(lines))
 

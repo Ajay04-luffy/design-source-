@@ -394,11 +394,14 @@ def get_check(s, check_id, user="local", via="mcp", record=True):
     if c.status == "BLOCKED":
         extra.append("BLOCKED: required input data is missing (e.g. the fab stackup); don't estimate around it.")
     extra.append("The passages under 'related_passages' were found by search for context; they are not a verdict.")
-    data = {"id": c.id, "chapter": c.chapter, "type": c.type, "method": spec.get("method", "human"), "block": c.block_key,
+    from app.verify import check_status
+    cov = ((ver.summary or {}).get("coverage", {}).get(c.id) if ver else None) or check_status(c.id, spec if spec.get("method") == "rules" else {}, [], c.text)[1]
+    cov = {k: cov[k] for k in ("covered", "total", "uncovered")}
+    data = {"id": c.id, "chapter": c.chapter, "type": c.type, "method": spec.get("method", "human"), "block": c.block_key, "coverage": cov,
             "status": c.status, "text": c.text, **({"rules": spec["rules"], "rule_results": rule_rows(results)} if results else {}),
             "findings": [finding_row(s, f) for f in fs], "related_passages": pre.data["hits"]}
     verdict = c.status if c.status != "PASS" or ev else "NEEDS-REVIEW"  # never a PASS the evidence can't show
-    env = fit(Envelope(verdict=verdict, summary=f"{c.id} ({c.type}): {verdict}" + (f"; {len(fs)} linked findings" if fs else ""),
+    env = fit(Envelope(verdict=verdict, summary=f"{c.id} ({c.type}): {verdict}; covered {cov['covered']} of {cov['total']} statements" + (f"; {len(fs)} linked findings" if fs else ""),
                        data=data, evidence=ev, explain_to_user=explain(ev, extra=extra),
                        view_url=view_url(refs=refs, check=c.id)))
     if record:
@@ -468,15 +471,18 @@ def run_check(s, check_id, user="local", via="mcp"):
         s.add(RuleResult(run_id=rid, rule_id=x.rule_id, check_ids=x.check_ids, status=x.status, message=x.message, refs=x.refs,
                          nets=x.nets, locations=x.locations, evidence=[e.model_dump(exclude_none=True) for e in x.evidence],
                          estimates=x.estimates, margin=x.margin, fix=x.fix, detail=x.detail, fingerprint=x.fingerprint[:300]))
-    c.status = verify.check_status(c.id, spec, results)
+    c.status, cov = verify.check_status(c.id, spec, results, c.text)
     counts = {st: n for st in engine.STATUSES if (n := sum(1 for r in results if r.status == st))}
-    run.status, run.finished_at, run.summary = "done", now(), {"check": c.id, "status": c.status, "by_status": counts}
+    run.status, run.finished_at, run.summary = "done", now(), {"check": c.id, "status": c.status, "by_status": counts, "coverage": cov}
     ev = rule_ev(results)
     env = fit(Envelope(
-        verdict=c.status, summary=f"{c.id}: {c.status} from {len(results)} rule result(s) ({', '.join(f'{n} {k}' for k, n in counts.items())}); run {rid}",
-        data={"id": c.id, "type": c.type, "text": c.text, "rules": spec["rules"], "run_id": rid, "results": rule_rows(results)},
+        verdict=c.status, summary=f"{c.id}: {c.status}; covered {cov['covered']} of {cov['total']} statements; "
+                                  f"{len(results)} rule result(s) ({', '.join(f'{n} {k}' for k, n in counts.items())}); run {rid}",
+        data={"id": c.id, "type": c.type, "text": c.text, "rules": spec["rules"], "run_id": rid, "coverage": cov,
+              "results": rule_rows(results)},
         evidence=ev, view_url=view_url(refs=sorted({r for x in results for r in x.refs})[:20], check=c.id),
-        explain_to_user=explain(ev, extra=["The check status is the worst of its rule results; quote each result with its run_id.",
+        explain_to_user=explain(ev, extra=["The check passes only when every statement of its text is covered by a rule and passes; "
+                                           "name the uncovered statements as open. Quote each result with its run_id.",
                                            "Results that depend on an estimate are NEEDS-REVIEW unless the margin is at least 30 %."])))
     s.add(CheckResult(check_id=c.id, verdict=env.verdict, summary=env.summary,
                       evidence=[e.model_dump(exclude_none=True) for e in env.evidence], user=user, via=via))

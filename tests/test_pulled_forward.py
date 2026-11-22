@@ -58,7 +58,9 @@ def test_i2c_address_clash_and_distinct():
 
 def test_i2c_pullup_100k_fails_2k2_passes(board):
     res = {r.nets[0]: r for r in run(board, "i2c_pullup")}
-    assert res["I2C_SDA"].status == "PASS" and res["I2C_SDA"].margin >= 0.3 and res["I2C_SDA"].estimates
+    sda = res["I2C_SDA"]  # U12's 8 pF is specified at Vcc = 5.0 V and 25 °C; U12 runs on 3.3 V
+    assert sda.status == "NEEDS-REVIEW" and sda.margin >= 0.3 and "Vcc = 5.0V: not met" in sda.message
+    assert res["DSI_SDA"].status == "PASS"  # no conditioned capacitance on that bus
     m2 = copy.deepcopy(board)
     m2.parts["R73"]["value"] = "100k"
     r = {x.nets[0]: x for x in run(m2, "i2c_pullup")}["I2C_SDA"]
@@ -82,8 +84,8 @@ RULES = {"current_rules": [{"net_regex": "^\\+24V_HTR$", "min_width_outer_mm": 6
 
 def test_track_current_narrow_fails_wide_passes_pour_bridges():
     assert run(pcb_model(0.3), "track_current", RULES)[0].status == "FAIL"
-    wide = run(pcb_model(8.0), "track_current", RULES)[0]
-    assert wide.status == "PASS" and wide.margin >= 0.3 and wide.estimates  # 8 mm vs 6 mm: 33 % on assumed copper
+    wide = run(pcb_model(8.0), "track_current", RULES)[0]  # meets it with 33 %, but the 6 mm rule is the designer's own note
+    assert wide.status == "NEEDS-REVIEW" and wide.margin >= 0.3 and "design-note" in wide.message
     thin_margin = run(pcb_model(6.5), "track_current", RULES)[0]
     assert thin_margin.status == "NEEDS-REVIEW"  # meets 6 mm, but under the 30 % margin the copper estimate demands
     assert run(pcb_model(0.3, zone=True), "track_current", RULES)[0].status != "FAIL"  # the pour carries the current
@@ -92,7 +94,8 @@ def test_track_current_narrow_fails_wide_passes_pour_bridges():
 def test_track_current_inner_layer_needs_double_width():
     big = (10.0, 10.0)  # the terminal pads themselves must survive the erosion (as real power pads/pours do)
     assert run(pcb_model(8.0, layer="In2.Cu", pad_mm=big), "track_current", RULES)[0].status == "FAIL"   # needs 12 mm at half weight
-    assert run(pcb_model(16.0, layer="In2.Cu", pad_mm=big), "track_current", RULES)[0].status == "PASS"  # 16 vs 12: 33 %
+    r = run(pcb_model(16.0, layer="In2.Cu", pad_mm=big), "track_current", RULES)[0]  # 16 vs 12: meets it
+    assert r.status == "NEEDS-REVIEW" and r.margin >= 0.3
 
 
 def test_track_current_real_board(board):
@@ -100,5 +103,5 @@ def test_track_current_real_board(board):
     for n in ("USBA1_VBUS", "USBA2_VBUS", "VBUS_C", "+5V_IO"):
         assert res[n].status == "FAIL" and res[n].detail["narrowest_mm"] < res[n].detail["need_mm"]
     assert res["CM5_3V3"].status == "FAIL" and res["CM5_3V3"].detail["narrowest_mm"] == 0  # open link at J57.78 (KO-01)
-    assert res["HE0_P"].status == "NEEDS-REVIEW" and "tolerance" in res["HE0_P"].message
-    assert all(r.status != "PASS" or r.margin >= 0.3 for r in res.values())
+    assert res["HE0_P"].status == "FAIL" and res["HE0_P"].detail["narrowest_mm"] == 3.45  # 0 % tolerance, as hc_check.py
+    assert all(r.status != "PASS" for r in res.values())  # the required widths are design notes: never a PASS

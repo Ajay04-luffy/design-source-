@@ -27,16 +27,23 @@ export function EvidenceLine({ e }: { e: Evidence }) {
       ? "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300"
       : e.label === "DATASHEET-CITED"
         ? "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300"
-        : "border border-dashed border-zinc-400 text-zinc-500 italic";
+        : e.label === "DESIGN-NOTE"
+          ? "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+          : "border border-dashed border-zinc-400 text-zinc-500 italic";
   const where =
     e.label === "TOOL-VERIFIED"
       ? `${e.tool} · ${e.run_id}`
-      : e.label === "DATASHEET-CITED"
+      : e.label === "DATASHEET-CITED" || e.label === "DESIGN-NOTE"
         ? `${e.file}${e.page ? ` p. ${e.page}` : e.section ? ` (${e.section})` : ""}`
         : "";
   return (
     <li className={`flex flex-wrap items-baseline gap-1.5 text-xs ${ai ? "italic text-zinc-500" : ""}`}>
-      <span className={`rounded px-1 py-px font-mono text-[10px] ${tone}`}>{e.label}</span>
+      <span
+        className={`rounded px-1 py-px font-mono text-[10px] ${tone}`}
+        title={e.label === "DESIGN-NOTE" ? "the designer's own document: context only, never proof of a pass" : undefined}
+      >
+        {e.label === "DESIGN-NOTE" ? "DESIGN-NOTE · context only" : e.label}
+      </span>
       {e.match && (
         <span
           className={`rounded px-1 py-px text-[10px] ${e.match === "series" ? "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-300" : "bg-zinc-100 dark:bg-zinc-800"}`}

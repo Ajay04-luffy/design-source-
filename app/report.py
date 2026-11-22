@@ -88,7 +88,10 @@ def gather(s, kind, scope):
     cmap = engine.load_checks_map()
     rules = {r.id: r for r in engine.load_rules()}
     rows = [{"id": r.id, "rule": r.rule_id, "status": r.status, "message": r.message, "checks": r.check_ids, "margin": r.margin,
-             "estimates": r.estimates, "fix": r.fix, "evidence": [ev_text(e) for e in r.evidence]} for r in results]
+             "estimates": r.estimates, "fix": r.fix, "evidence": [ev_text(e) for e in r.evidence],
+             "conditions": (r.detail or {}).get("conditions", [])} for r in results]
+    from app.verify import check_status
+    cov = (ver.summary or {}).get("coverage", {}) if ver else {}
     points, located = [], []
     for f in findings:
         for p in (f.locations or [])[:40]:
@@ -100,6 +103,7 @@ def gather(s, kind, scope):
         "ver": ver, "kicad": kicad_version(), "model_inputs": model_inputs(v.id),
         "counts": {st: sum(1 for r in rows if r["status"] == st) for st in engine.STATUSES},
         "checks": [{"id": c.id, "type": c.type, "status": c.status, "text": c.text,
+                    "coverage": cov.get(c.id) or check_status(c.id, cmap.get(c.id, {}) if cmap.get(c.id, {}).get("method") == "rules" else {}, [], c.text)[1],
                     "method": cmap.get(c.id, {}).get("method", "human"), "rules": cmap.get(c.id, {}).get("rules", [])} for c in checks],
         "rules": [{"id": r.id, "method": r.method, "description": r.description} for r in rules.values()],
         "results": rows, "fails": [r for r in rows if r["status"] == "FAIL"],

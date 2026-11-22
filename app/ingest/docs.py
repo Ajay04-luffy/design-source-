@@ -43,8 +43,12 @@ def windows(text):
 GLUED = re.compile(r"[A-Za-z]{20,}")  # 20+ letters without a space: words run together by the text layer
 
 
+JUNK = re.compile(r"/(?:c|g|gid|uni)[0-9A-Fa-f]{1,5}\b")  # symbol-font glyph names leaked as text, e.g. "/c45 /c61"
+
+
 def glued(text):
-    return len(GLUED.findall(text))
+    """Garbled-text score: words run together plus symbol-font glyph-name junk."""
+    return len(GLUED.findall(text)) + len(JUNK.findall(text))
 
 
 def pdftotext_page(path, n):
@@ -56,8 +60,8 @@ def pdftotext_page(path, n):
 
 
 def pdf_pages(path, stats=None):
-    """pypdf per page; pages where words run together (3+ glued tokens) are re-extracted with pdftotext -layout,
-    and the version with fewer glued tokens is kept."""
+    """pypdf per page; garbled pages (3+ glued words or symbol-font junk tokens) are re-extracted with pdftotext -layout,
+    and the less garbled version is kept."""
     try:
         pages = [(p.extract_text() or "") for p in PdfReader(path).pages]
     except Exception:  # corrupt/encrypted PDF: indexed as no searchable text, never silently dropped

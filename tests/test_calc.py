@@ -70,9 +70,24 @@ def real():
 
 def test_real_board_calculators(real):
     hs = real[("hotswap_current_limit", "U2")]
-    assert hs.status == "PASS" and hs.detail["i_min"] == pytest.approx(0.045 / (0.0025 * 1.01), abs=0.05) and not hs.estimates
+    assert hs.detail["i_min"] == pytest.approx(0.045 / (0.0025 * 1.01), abs=0.05) and not hs.estimates
+    assert hs.detail["load_a"] == 15 and hs.detail["fuse"] == "F1"  # from the fuse value in the netlist, not a design note
+    conds = {c["text"]: c for c in hs.detail["conditions"]}
+    assert conds["VPROG = 4 V"]["status"] == "not met" and "0.43" in conds["VPROG = 4 V"]["design"]  # 4 V x 12.4k/112.4k
+    assert conds["0 ≤ IVREF ≤ 1 mA"]["status"] == "met"
+    assert hs.status == "NEEDS-REVIEW" and "VPROG = 4 V: not met" in hs.message
     assert real[("boot0_level", "R418")].status == "PASS"
     assert real[("regulator_vout", "U7")].status == "PASS"
     cm5 = real[("regulator_vout", "U9")]
     assert cm5.status == "NEEDS-REVIEW" and cm5.detail["requirement"] == [4.75, 5.25] and cm5.margin < 0.01
     assert all(r.check_ids for r in real.values())
+
+
+def test_supply_condition_ignores_design_note_rail_ranges():
+    from app.rules import conditions
+    from tests.test_graph_rules import model
+    m = model({"U1": "reg"}, [("U1", "1", "VIN", "power_in", "+24V"), ("U2", "1", "VIN", "power_in", "VMOT")])
+    m.parts["U2"] = {"value": "reg", "footprint": "", "sheet": ""}
+    c = [{"text": "VIN = 4.5 to 60V", "kind": "supply", "ref_pin": "VIN", "min": 4.5, "max": 60}]
+    assert conditions.evaluate(m, "U1", c)[0]["status"] == "met" and "net name" in conditions.evaluate(m, "U1", c)[0]["design"]
+    assert conditions.evaluate(m, "U2", c)[0]["status"] == "unverified"  # VMOT's range is only a design note

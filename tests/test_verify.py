@@ -11,10 +11,26 @@ from app.rules.engine import Result
 def test_check_status_worst_wins_and_needs_every_mapped_rule():
     p = Result("a", "PASS", "", check_ids=["X-1"])
     f = Result("b", "FAIL", "", check_ids=["X-1"])
-    assert verify.check_status("X-1", {"rules": ["a", "b"]}, [p, f]) == "FAIL"
-    assert verify.check_status("X-1", {"rules": ["a"]}, [p]) == "PASS"
-    assert verify.check_status("X-1", {"rules": ["a", "b"]}, [p]) == "NEEDS-REVIEW"  # rule b produced nothing for it
-    assert verify.check_status("X-1", {"rules": ["a"]}, []) == "NEEDS-REVIEW"
+    st = lambda spec, res: verify.check_status("X-1", spec, res)[0]
+    assert st({"rules": ["a", "b"]}, [p, f]) == "FAIL"
+    assert st({"rules": ["a"]}, [p]) == "PASS"
+    assert st({"rules": ["a", "b"]}, [p]) == "NEEDS-REVIEW"  # rule b produced nothing for it
+    assert st({"rules": ["a"]}, []) == "NEEDS-REVIEW"
+
+
+def test_clause_coverage_all_statements_must_be_covered_and_pass():
+    p = Result("a", "PASS", "", check_ids=["X-1"], refs=["U7"])
+    q = Result("a", "NEEDS-REVIEW", "", check_ids=["X-1"], refs=["U8"])
+    spec = {"rules": ["a"], "statements": [{"text": "12 V", "rules": ["a"], "refs": ["U7"]},
+                                           {"text": "400 kHz", "note": "no calculator"}]}
+    status, cov = verify.check_status("X-1", spec, [p, q])
+    assert status == "NEEDS-REVIEW" and (cov["covered"], cov["total"]) == (1, 2) and cov["uncovered"] == ["400 kHz"]
+    spec["statements"].pop()
+    assert verify.check_status("X-1", spec, [p, q])[0] == "PASS"  # U8's result belongs to no statement here
+    spec["statements"].append({"text": "5 V", "rules": ["a"], "refs": ["U8"]})
+    assert verify.check_status("X-1", spec, [p, q]) [0] == "NEEDS-REVIEW"
+    human = verify.check_status("H-1", {}, [], "First thing. Second thing; confirm.")[1]
+    assert (human["covered"], human["total"]) == (0, 2)
 
 
 def test_board_level_fingerprints_differ():
@@ -43,7 +59,9 @@ def test_verify_stores_results_rolls_up_and_keeps_findings(verified, db):
     first, second, reopen = verified
     r = db.get(ToolRun, second)
     assert r.status == "done" and r.summary["results"] == db.scalar(select(func.count()).select_from(RuleResult).where(RuleResult.run_id == second))
-    assert r.summary["checks"]["PWR-05"] == "PASS" and db.get(Check, "PWR-05").status == "PASS"
+    assert r.summary["checks"]["MCU-07"] == "PASS" and db.get(Check, "MCU-07").status == "PASS"
+    assert r.summary["checks"]["PWR-05"] == "NEEDS-REVIEW"  # VPROG condition not met; dissipation statement uncovered
+    assert r.summary["coverage"]["PWR-05"]["covered"] == 1 and r.summary["coverage"]["PWR-05"]["total"] == 2
     assert db.get(Check, "PWR-02").status == "NEEDS-REVIEW"  # human check: untouched
     assert all(x.evidence for x in db.scalars(select(RuleResult).where(RuleResult.run_id == second, RuleResult.status == "PASS")))
     rule = db.scalars(select(Finding).where(Finding.source == "rule", Finding.status != "FIXED")).all()

@@ -3,6 +3,7 @@ mapped checks up (worst result wins) and keep one finding per failing subject (r
 import hashlib
 import json
 import os
+import re
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -18,15 +19,29 @@ def finding_id(fingerprint):
     return "R-" + hashlib.sha1(fingerprint.encode()).hexdigest()[:12]
 
 
-def check_status(cid, spec, results):
-    """Worst result tagged with the check; every mapped rule must have produced one, or it stays NEEDS-REVIEW."""
+def split_statements(text):
+    """A check text without a hand-made split: one statement per sentence (human checks; all uncovered)."""
+    return [s for s in re.split(r"(?<=[.;?])\s+(?=[A-Z0-9])", text.strip()) if s]
+
+
+def check_status(cid, spec, results, text=""):
+    """-> (status, coverage). Each statement is covered by the results of its rules on the check (optionally only
+    those on its refs); its status is their worst. FAIL if a covered statement fails; PASS only when every statement
+    is covered and passes; otherwise NEEDS-REVIEW (BLOCKED if that is the worst covered status)."""
+    sts = spec.get("statements") or ([{"text": f"{cid} by {rid}", "rules": [rid]} for rid in spec["rules"]] if spec.get("rules") else
+                                     [{"text": t} for t in split_statements(text)])  # no split: every mapped rule must answer
     mine = [r for r in results if cid in r.check_ids]
-    if not mine:
-        return "NEEDS-REVIEW"
-    worst = max((r.status for r in mine), key=STATUSES.index)
-    if any(not any(r.rule_id == rid for r in mine) for rid in spec.get("rules", [])):
-        worst = max(worst, "NEEDS-REVIEW", key=STATUSES.index)
-    return worst
+    rows = []
+    for st in sts:
+        hit = [r for r in mine if r.rule_id in st.get("rules", []) and (not st.get("refs") or set(st["refs"]) & set(r.refs))]
+        rows.append({"text": st["text"], "status": max((r.status for r in hit), key=STATUSES.index) if hit else None,
+                     **({"note": st["note"]} if st.get("note") else {})})
+    covered = [r["status"] for r in rows if r["status"]]
+    worst = max(covered, key=STATUSES.index) if covered else "NEEDS-REVIEW"
+    if worst == "PASS" and len(covered) < len(rows):
+        worst = "NEEDS-REVIEW"
+    return worst, {"covered": len(covered), "total": len(rows), "statements": rows,
+                   "uncovered": [r["text"] for r in rows if not r["status"]]}
 
 
 def run(user="system", model=None):
@@ -64,13 +79,14 @@ def _run(rid, vid, erc_sm, model):
                              refs=x.refs, nets=x.nets, locations=x.locations,
                              evidence=[e.model_dump(exclude_none=True) for e in x.evidence], estimates=x.estimates,
                              margin=x.margin, fix=x.fix, detail=x.detail, fingerprint=x.fingerprint[:300]))
-        checks = {}
+        checks, coverage = {}, {}
         for cid, spec in cmap.items():
             if spec["method"] != "rules":
                 continue
             c = s.get(Check, cid)
             if c:
-                c.status = checks[cid] = check_status(cid, spec, results)
+                c.status, coverage[cid] = check_status(cid, spec, results, c.text)
+                checks[cid] = c.status
         fails = {}
         for x in results:
             if x.status == "FAIL":
@@ -90,7 +106,7 @@ def _run(rid, vid, erc_sm, model):
         counts = {st: sum(1 for x in results if x.status == st) for st in STATUSES}
         r = s.get(ToolRun, rid)
         r.status, r.finished_at = "done", datetime.now(timezone.utc)
-        r.summary = {"results": len(results), "by_status": counts, "checks": checks, "findings": len(fails),
+        r.summary = {"results": len(results), "by_status": counts, "checks": checks, "coverage": coverage, "findings": len(fails),
                      "fixed": len(fixed), "erc_run": erc_sm and erc_sm["run_id"],
                      "by_rule": {rule.id: {st: n for st in STATUSES if (n := sum(1 for x in results if x.rule_id == rule.id and x.status == st))}
                                  for rule in rules}}

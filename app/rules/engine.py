@@ -1,6 +1,8 @@
 """Declarative rule engine. Rules live in app/rules/defs/*.yaml; each names a registered method.
 Guards applied to every result here (not in the rules):
-- no PASS without TOOL-VERIFIED (run_id) or DATASHEET-CITED evidence;
+- no PASS without TOOL-VERIFIED (run_id) or DATASHEET-CITED evidence (DESIGN-NOTE is context only);
+- no PASS whose verdict rests on a design-note value (detail["design_note_basis"]);
+- no PASS while a cited value's datasheet test condition is not met or not verified (detail["conditions"]);
 - a result that depends on an estimate is NEEDS-REVIEW unless its margin is at least 30 %;
 - per check, the worst result wins."""
 import glob
@@ -9,7 +11,7 @@ from dataclasses import dataclass, field
 
 import yaml
 
-from app.core.evidence import Evidence
+from app.core.evidence import PROOF, Evidence
 
 HERE = os.path.dirname(__file__)
 STATUSES = ("PASS", "NEEDS-REVIEW", "BLOCKED", "FAIL")  # increasing severity for the roll-up
@@ -54,7 +56,8 @@ class Result:
     @property
     def fingerprint(self):
         subject = f"{','.join(sorted(self.refs))}|{','.join(sorted(self.nets))}"
-        return f"{self.rule_id}|{subject if subject != '|' else self.message.split(':')[0]}"  # board-level: e.g. "ERC pin_not_driven"
+        fp = f"{self.rule_id}|{subject if subject != '|' else self.message.split(':')[0]}"  # board-level: e.g. "ERC pin_not_driven"
+        return fp + (f"|{self.detail['subject']}" if self.detail.get("subject") else "")  # per-pin rules: one subject per pin
 
 
 @dataclass
@@ -93,8 +96,15 @@ def load_rules(only=None):
 
 def guard(res):
     """The engine-level evidence rules, applied to every result."""
-    if res.status == "PASS" and not res.evidence:
-        res.status, res.message = "NEEDS-REVIEW", res.message + " (no evidence attached, so not a pass)"
+    if res.status == "PASS" and not any(e.label in PROOF for e in res.evidence):
+        res.status, res.message = "NEEDS-REVIEW", res.message + " (no tool or datasheet evidence, so not a pass)"
+    if res.status == "PASS" and res.detail.get("design_note_basis"):
+        res.status = "NEEDS-REVIEW"
+        res.message += f" (rests on design-note value(s), context only: {'; '.join(res.detail['design_note_basis'])[:200]})"
+    open_conds = [c for c in res.detail.get("conditions", []) if c["status"] in ("not met", "unverified")]
+    if res.status == "PASS" and open_conds:
+        res.status = "NEEDS-REVIEW"
+        res.message += " (datasheet condition " + "; ".join(f"{c['text']}: {c['status']}{' – ' + c['design'] if c.get('design') else ''}" for c in open_conds)[:240] + ")"
     if res.status == "PASS" and res.estimates and (res.margin is None or res.margin < ESTIMATE_MIN_MARGIN):
         m = "unknown" if res.margin is None else f"{res.margin:.0%}"
         res.status = "NEEDS-REVIEW"

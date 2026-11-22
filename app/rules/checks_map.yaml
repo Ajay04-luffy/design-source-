@@ -1,10 +1,14 @@
 # All 111 manual checks -> how each is verified. Generated skeleton (Phase 2 step 2); later steps fill in rules.
+# statements: the check text split into verifiable statements, each covered by rules (optionally only results on refs)
+#   or left uncovered with a note; a check passes only when every statement is covered and passes.
 # method: rules (automated, see `rules`) | human (HUMAN-REVIEW, evidence pre-gathered) | prototype (measure on hardware)
 # A test asserts every check id from schematic-reference.json appears exactly once.
 - id: PWR-01
   type: Compare with datasheet
   method: rules
   rules: [datasheet_pins]
+  statements:
+    - {text: "LM74700 SOT-23-6 pin numbers as drawn (1 VCAP, 2 GND, 3 EN, 4 CATHODE, 5 GATE, 6 ANODE)", rules: [datasheet_pins]}
 - id: PWR-02
   type: Compare with datasheet
   method: human
@@ -17,10 +21,15 @@
   type: Compare with datasheet
   method: rules
   rules: [datasheet_pins]
+  statements:
+    - {text: "TPS2493 TSSOP-14 pin numbers 1 UVEN … 14 VCC", rules: [datasheet_pins]}
 - id: PWR-05
   type: Re-calculate
   method: rules
   rules: [hotswap_current_limit]
+  statements:
+    - {text: "Current limit 50 mV / 2.5 milliohm = 20 A (18-22 A), above the fused load", rules: [hotswap_current_limit]}
+    - {text: "Sense-resistor loss at 15 A = 0.56 W within its rating", note: "no datasheet with the 2.5 mR 2512 power rating is in the package"}
 - id: PWR-06
   type: Reviewer to decide
   method: human
@@ -85,6 +94,10 @@
   type: Re-calculate
   method: rules
   rules: [regulator_vout]
+  statements:
+    - {text: "0.8 V x (1 + 140 k / 10 k) = 12.0 V (U7)", rules: [regulator_vout], refs: [U7]}
+    - {text: "0.8 V x (1 + 53.6 k / 10 k) = 5.09 V (U8, U9)", rules: [regulator_vout], refs: [U8, U9]}
+    - {text: "Frequency 400 kHz from RT = 243 k", note: "no switching-frequency calculator yet (Phase 3)"}
 - id: PWR-22
   type: Re-calculate
   method: human
@@ -101,6 +114,8 @@
   type: Re-calculate
   method: rules
   rules: [regulator_vout]
+  statements:
+    - {text: "+3V3 = 0.8 V x (1 + 31.6 k / 10 k) = 3.33 V", rules: [regulator_vout], refs: [U10]}
 - id: PWR-26
   type: Reviewer to decide
   method: human
@@ -149,6 +164,8 @@
   type: Re-calculate
   method: rules
   rules: [boot0_level]
+  statements:
+    - {text: "BOOT0 driven through 1 k against the 10 k pull-down reaches 3.0 V, above the high threshold", rules: [boot0_level]}
 - id: MCU-08
   type: Reviewer to decide
   method: human
@@ -165,6 +182,10 @@
   type: Re-calculate
   method: rules
   rules: [regulator_vout]
+  statements:
+    - {text: "Output 0.8 V x 15 = 12.0 V", rules: [regulator_vout], refs: [U13]}
+    - {text: "Inductor 47 uH, 1.5 A part, against the load", note: "inductor ripple/saturation calculator not built yet"}
+    - {text: "Load of ten drivers about 0.3-0.5 A: confirm", note: "a load estimate for a person to confirm"}
 - id: GSP-03
   type: Re-calculate
   method: human
@@ -181,6 +202,8 @@
   type: Compare with datasheet
   method: rules
   rules: [datasheet_pins]
+  statements:
+    - {text: "TMC5160A-TA TQFP-48 pin numbers against the pin table of section 7.3", rules: [datasheet_pins]}
 - id: DRV-02
   type: Compare with datasheet
   method: human
@@ -209,6 +232,9 @@
   type: Compare with datasheet
   method: rules
   rules: [datasheet_pins]
+  statements:
+    - {text: "MOSFET TDSON-8 pads: 1-3 source, 4 gate, 5 drain tab", rules: [datasheet_pins]}
+    - {text: "Re-check by eye (an earlier bug)", note: "the check asks for a person"}
 - id: DRV-09
   type: Reviewer to decide
   method: human
@@ -281,6 +307,8 @@
   type: Compare with datasheet
   method: rules
   rules: [datasheet_pins]
+  statements:
+    - {text: "AO3400A SOT-23 pins 1 gate, 2 source, 3 drain", rules: [datasheet_pins]}
 - id: INP-01
   type: Re-calculate
   method: human
@@ -297,6 +325,9 @@
   type: Compare with datasheet
   method: rules
   rules: [datasheet_pins]
+  statements:
+    - {text: "BAT54S pins 1 anode A (GND), 2 cathode B (+3V3), 3 common (signal)", rules: [datasheet_pins]}
+    - {text: "Footprint orientation on the board", note: "footprint orientation is a Phase 5 board check"}
 - id: INP-05
   type: Compare with datasheet
   method: human
@@ -321,6 +352,9 @@
   type: Compare with datasheet
   method: rules
   rules: [datasheet_pins]
+  statements:
+    - {text: "MAX31856 TSSOP-14 pins 1 AGND … 14 DGND", rules: [datasheet_pins]}
+    - {text: "BIAS to T- as in the datasheet", note: "no rule compares this connection with the datasheet circuit yet"}
 - id: TMP-06
   type: Reviewer to decide
   method: human
@@ -353,6 +387,8 @@
   type: Compare with datasheet
   method: rules
   rules: [datasheet_pins]
+  statements:
+    - {text: "TCAN1044V SOIC-8 pins 1 TXD … 8 STB", rules: [datasheet_pins]}
 - id: CAN-02
   type: Compare with datasheet
   method: human

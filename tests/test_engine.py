@@ -23,7 +23,21 @@ def test_checks_map_covers_all_111_exactly_once():
 
 def test_pass_without_evidence_is_not_a_pass():
     r = engine.guard(Result("x", "PASS", "ok"))
-    assert r.status == "NEEDS-REVIEW" and "no evidence" in r.message
+    assert r.status == "NEEDS-REVIEW" and "no tool or datasheet evidence" in r.message
+
+
+def test_design_notes_and_open_conditions_never_pass():
+    from app.core.evidence import Evidence
+    note = Evidence(label="DATASHEET-CITED", file="docs/schematic-reference/schematic-reference.json", section="power_tree")
+    assert note.label == "DESIGN-NOTE" and note.match is None  # relabelled: not a vendor document
+    assert engine.guard(Result("x", "PASS", "ok", evidence=[note])).status == "NEEDS-REVIEW"
+    based = engine.guard(Result("x", "PASS", "ok", evidence=[EV], detail={"design_note_basis": ["current rule 6 mm"]}))
+    assert based.status == "NEEDS-REVIEW" and "design-note" in based.message
+    for st in ("not met", "unverified"):
+        r = engine.guard(Result("x", "PASS", "ok", evidence=[EV], detail={"conditions": [{"text": "VPROG = 4 V", "status": st}]}))
+        assert r.status == "NEEDS-REVIEW" and "VPROG = 4 V" in r.message
+    for st in ("met", "range"):
+        assert engine.guard(Result("x", "PASS", "ok", evidence=[EV], detail={"conditions": [{"text": "c", "status": st}]})).status == "PASS"
 
 
 @pytest.mark.parametrize("margin,status", [(0.29, "NEEDS-REVIEW"), (None, "NEEDS-REVIEW"), (0.30, "PASS"), (0.8, "PASS")])
@@ -51,3 +65,10 @@ def test_fingerprint_is_stable():
     a = Result("decoupling", "FAIL", "", refs=["U11", "C1"], nets=["+3V3"])
     b = Result("decoupling", "FAIL", "", refs=["C1", "U11"], nets=["+3V3"])
     assert a.fingerprint == b.fingerprint
+
+
+def test_per_pin_subject_separates_fingerprints():
+    a = Result("power_pin_rail", "FAIL", "U11.6 VBAT on +3V3: x", refs=["U11"], nets=["+3V3"], detail={"subject": "U11.6 VBAT on +3V3"})
+    b = Result("power_pin_rail", "FAIL", "U11.15 VDD on +3V3: x", refs=["U11"], nets=["+3V3"], detail={"subject": "U11.15 VDD on +3V3"})
+    assert a.fingerprint != b.fingerprint
+    assert Result("r", "FAIL", "m", refs=["U1"]).fingerprint == "r|U1|"  # rules without a subject keep their ids

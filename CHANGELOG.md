@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-22: Phase 2 review round 1
+- **DESIGN-NOTE label** for the design package's own documents (schematic reference, Schematic-Reference.md, Board-Stackup.md, README, scripts). DATASHEET-CITED is only for `docs/datasheets/` and `hw/ref/`. Design notes are context only: they never satisfy the PASS-needs-evidence guard, and a PASS whose verdict rests on a design-note value is NEEDS-REVIEW. Envelope, UI badge ("DESIGN-NOTE · context only"), reports and server instructions updated.
+- **Clause coverage:** the 13 automated checks are split into statements; results say "covered N of M" and list the open ones. A check passes only when all statements are covered and pass. PWR-05's sense-resistor loss stays uncovered (no resistor datasheet in the package).
+- **Datasheet test conditions** are recorded with each cited value and checked from the netlist. TPS2493: the 45–55 mV threshold is specified at VPROG = 4 V; the design has 0.44 V (R7 100k / R8 12.4k from VREF). AT24C32 pin capacitance: specified at Vcc = 5 V, TA = 25 °C (U12 runs at 3.3 V).
+- **PWR-05's load** now comes from the fuse value in the netlist (F1/F2 15 A), not the power-tree note.
+- **track_current at 0 % tolerance** (as hc_check.py): HE0_P (3.45 vs 3.5 mm) is now a FAIL.
+- **Per-pin fingerprints** for decoupling and power_pin_rail (several pins of one part on one net no longer share a finding id).
+- **Symbol-font junk** ("/c45 /g90") now counts as garbled text: 43 pages in 7 datasheets re-extracted with pdftotext. RAG eval: core 29/30 (was 30/30), owner 4/5. The new miss, "TPS54560 input voltage range", is ranking: the 20 newly readable TPS54560 pages outrank p1/p3/p4 (top 5 are all the right datasheet).
+- **Verify run:** 222 PASS (was 258), 233 NEEDS-REVIEW, 6 FAIL. PASS checks: PWR-01, MCU-07 (PWR-05 dropped).
+- **`scripts/fresh-clone-test.sh`:** clones GitHub main into a temporary folder, builds, runs pytest, isolated from the live stack.
+
 ## 2026-11-22: Phase 2 (rule engine, reports, mutation tests), awaiting review
 - **Design model from the KiCad sources** (netlist export + board pads, tracks, vias, filled zones); ingest fills the database from it.
 - **Rule engine** with 18 rules over the 111 checks. **13 checks are automated**: on the live design 3 PASS (PWR-01, PWR-05, MCU-07) and 10 NEEDS-REVIEW, mostly estimate margins under 30 % or series datasheets. 93 stay human review (evidence pre-gathered) and 5 are prototype measurements.

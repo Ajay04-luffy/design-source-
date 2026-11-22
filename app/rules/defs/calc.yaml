@@ -8,13 +8,17 @@
   params:
     regulators:
       U7: {vref: 0.8, vref_min: 0.792, vref_max: 0.808, checks: [PWR-21], check_text: "12.0 V",
-           cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Voltage reference 0.792 0.8 0.808 V"}}
+           cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Voltage reference 0.792 0.8 0.808 V",
+                 conditions: [{text: "VIN = 4.5 to 60V", kind: supply, ref_pin: VIN, min: 4.5, max: 60}, {text: "TJ = –40°C to 150°C", kind: range}]}}
       U8: {vref: 0.8, vref_min: 0.792, vref_max: 0.808, checks: [PWR-21], check_text: "5.09 V",
-           cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Voltage reference 0.792 0.8 0.808 V"}}
+           cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Voltage reference 0.792 0.8 0.808 V",
+                 conditions: [{text: "VIN = 4.5 to 60V", kind: supply, ref_pin: VIN, min: 4.5, max: 60}, {text: "TJ = –40°C to 150°C", kind: range}]}}
       U9: {vref: 0.8, vref_min: 0.792, vref_max: 0.808, checks: [PWR-21, CM5-10], check_text: "5.09 V",
-           cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Voltage reference 0.792 0.8 0.808 V"}}
+           cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Voltage reference 0.792 0.8 0.808 V",
+                 conditions: [{text: "VIN = 4.5 to 60V", kind: supply, ref_pin: VIN, min: 4.5, max: 60}, {text: "TJ = –40°C to 150°C", kind: range}]}}
       U13: {vref: 0.8, vref_min: 0.792, vref_max: 0.808, checks: [GSP-02], check_text: "12.0 V",
-            cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Voltage reference 0.792 0.8 0.808 V"}}
+            cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Voltage reference 0.792 0.8 0.808 V",
+                 conditions: [{text: "VIN = 4.5 to 60V", kind: supply, ref_pin: VIN, min: 4.5, max: 60}, {text: "TJ = –40°C to 150°C", kind: range}]}}
       U10: {vref: 0.8, vref_min: 0.784, vref_max: 0.816, checks: [PWR-25], check_text: "3.33 V",
             cite: [{file: docs/datasheets/U10_TPS62933DRLR_C3200405.pdf, page: 19, match: exact, excerpt: "生成 ±2% 精密反馈电压 VFB"},
                    {file: docs/datasheets/U10_TPS62933DRLR_C3200405.pdf, page: 19, match: exact, excerpt: "VREF 为 0.8V（内部基准电压）"}]}
@@ -28,10 +32,12 @@
     controllers: [U2, U4]
     vth_min: 0.045
     vth_max: 0.055
-    load_a: 15
+    fuses: {U2: F1, U4: F2}   # the load each input is fused for: the fuse rating in its netlist value (e.g. "15A ATO blade")
     check_text: "20 A (18-22 A)"
-    threshold_cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VPROG = 4 V; VSENSE = VOUT 45 50 55"}
-    load_cite: {file: docs/schematic-reference/schematic-reference.json, section: power_tree, excerpt: "VIN terminal (24 V) -> 15 A fuse"}
+    threshold_cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VPROG = 4 V; VSENSE = VOUT 45 50 55",
+                     conditions: [{text: "VPROG = 4 V", kind: divider, ref_pin: PROG, from_pin: VREF, from_v: [3.9, 4.1], min: 3.9, max: 4.1}]}
+    vref_cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "Reference voltage 0 ≤ IVREF ≤ 1 mA 3.9 4 4.1",
+                conditions: [{text: "0 ≤ IVREF ≤ 1 mA", kind: divider_current, ref_pin: PROG, from_pin: VREF, from_v: [3.9, 4.1], min: 0, max: 0.001}]}
 - id: boot0_level
   method: calc:boot0_level
   check_ids: [MCU-07]
@@ -44,5 +50,6 @@
     vdrv: 3.3
     vdd_max: 3.6
     check_text: "3.0 V"
-    vih_cite: {file: docs/datasheets/U11_STM32H743IIT6_C89597.pdf, page: 137, match: series, excerpt: "BOOT0 I/O input high level voltage(3) 0.17VDD+ 0.6"}
+    vih_cite: {file: docs/datasheets/U11_STM32H743IIT6_C89597.pdf, page: 137, match: series, excerpt: "BOOT0 I/O input high level voltage(3) 0.17VDD+ 0.6",
+              conditions: [{text: "1.62 V<VDDIOx<3.6 V", kind: supply, ref_pin: VDD, min: 1.62, max: 3.6}]}
     vdd_cite: {file: docs/datasheets/U11_STM32H743IIT6_C89597.pdf, page: 1, match: series, excerpt: "1.62 to 3.6 V application supply and I/Os"}

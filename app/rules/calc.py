@@ -5,7 +5,7 @@ The number in the check text is shown as extra information only. Inputs not cite
 isn't printed in the part value) are named estimates, and the engine then requires a 30 % margin for a PASS."""
 import re
 
-from app.rules import data
+from app.rules import conditions, data
 from app.rules.engine import Result, method
 from app.rules.graph import GND, ic
 from app.rules.values import parse_value
@@ -96,7 +96,8 @@ def regulator_vout(ctx, rule):
         ev = [ctx.tool(f"netlist: {reg} FB={fb}; {top[0]} {m.parts[top[0]]['value']} to {rail}; {bot[0]} {m.parts[bot[0]]['value']} to GND")]
         ev += [data.citation(c) for c in (vcite if isinstance(vcite, list) else [vcite])] + [data.citation(c) for c in bcites]
         detail = {"vout_nominal": round(nom, 4), "vout_min": round(lo, 4), "vout_max": round(hi, 4), "rail": rail,
-                  "requirement": [blo, bhi], "consumers": who, "check_text": cfg.get("check_text")}
+                  "requirement": [blo, bhi], "consumers": who, "check_text": cfg.get("check_text"),
+                  "conditions": [c for vc in (vcite if isinstance(vcite, list) else [vcite]) for c in conditions.evaluate(m, reg, vc.get("conditions"))]}
         base = (f"{reg} -> {rail}: Vout {nom:.3f} V nominal, worst case {lo:.3f}–{hi:.3f} V "
                 f"(Vref {vmin}–{vmax} V cited; {top[0]}/{bot[0]})")
         if cfg.get("check_text"):
@@ -133,17 +134,25 @@ def sense_current_limit(ctx, rule):
         est = []
         r, tol = parse_value(m.parts[rs[0]]["value"]), r_tol(m, rs[0], est)
         imin, imax = p["vth_min"] / (r * (1 + tol)), p["vth_max"] / (r * (1 - tol))
-        load = p["load_a"]
+        fuse = p["fuses"].get(ctl)
+        fa = re.search(r"(\d+(?:\.\d+)?)\s*A\b", m.parts.get(fuse, {}).get("value", ""))
+        if not fa:
+            out.append(Result(rule.id, "NEEDS-REVIEW", f"{ctl}: fuse {fuse} rating not readable from its value", refs=[ctl]))
+            continue
+        load = float(fa.group(1))
+        conds = (conditions.evaluate(m, ctl, p["threshold_cite"].get("conditions"))
+                 + conditions.evaluate(m, ctl, p["vref_cite"].get("conditions")))
         mg = margin_lower(load, imin)
         status = "PASS" if imin > load else "FAIL"
         out.append(Result(rule.id, status,
                           f"{ctl}: breaker {p['vth_min']*1e3:g}–{p['vth_max']*1e3:g} mV / {rs[0]} {m.parts[rs[0]]['value']} = "
                           f"{imin:.1f}–{imax:.1f} A (worst case) vs the {load:g} A fused load; margin {mg:.1%}"
                           + (f"; check text says {p['check_text']} (information only)" if p.get("check_text") else ""),
-                          refs=[ctl, rs[0]], nets=[vcc, sense], margin=round(mg, 4), estimates=est,
-                          evidence=[ctx.tool(f"netlist: {rs[0]} {m.parts[rs[0]]['value']} between {vcc} and {sense}"),
-                                    data.citation(p["threshold_cite"]), data.citation(p["load_cite"])],
-                          detail={"i_min": round(imin, 2), "i_max": round(imax, 2), "load_a": load},
+                          refs=[ctl, rs[0], fuse], nets=[vcc, sense], margin=round(mg, 4), estimates=est,
+                          evidence=[ctx.tool(f"netlist: {rs[0]} {m.parts[rs[0]]['value']} between {vcc} and {sense}; "
+                                             f"input fuse {fuse} '{m.parts[fuse]['value']}'"),
+                                    data.citation(p["threshold_cite"]), data.citation(p["vref_cite"])],
+                          detail={"i_min": round(imin, 2), "i_max": round(imax, 2), "load_a": load, "fuse": fuse, "conditions": conds},
                           fix=None if status == "PASS" else f"raise the trip current above {load:g} A (smaller {rs[0]})"))
     return out
 
@@ -169,4 +178,5 @@ def boot0_level(ctx, rule):
                    refs=[rs, rpd, "U11"], nets=["BOOT0"], margin=round(mg, 4), estimates=est,
                    evidence=[ctx.tool(f"netlist: {rs} {m.parts[rs]['value']} and {rpd} {m.parts[rpd]['value']} on BOOT0"),
                              data.citation(p["vih_cite"]), data.citation(p["vdd_cite"])],
-                   detail={"v_worst": round(worst, 3), "vih": round(vih, 3)})]
+                   detail={"v_worst": round(worst, 3), "vih": round(vih, 3),
+                           "conditions": conditions.evaluate(m, "U11", p["vih_cite"].get("conditions"))})]

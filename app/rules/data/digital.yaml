@@ -27,7 +27,9 @@ pin_capacitance_pf:   # per I2C pin, cited
   - {match: STM32H743, pf: 5,
      cite: {file: docs/datasheets/U11_STM32H743IIT6_C89597.pdf, page: 138, match: series, excerpt: "CIO I/O pin capacitance - - 5 - pF"}}
   - {match: 24C32, pf: 8,
-     cite: {file: docs/datasheets/U12_AT24C32M_TR_C2688466.pdf, page: 4, match: exact, excerpt: "CI/O Input / Output Capacitance (SDA) 8 pF"}}
+     cite: {file: docs/datasheets/U12_AT24C32M_TR_C2688466.pdf, page: 4, match: exact, excerpt: "CI/O Input / Output Capacitance (SDA) 8 pF",
+            conditions: [{text: "VI/O=Vss", kind: fixed}, {text: "TA = 25°C", kind: fixed},
+                         {text: "Vcc = 5.0V", kind: supply, ref_pin: VCC, min: 4.75, max: 5.25}]}}
 
 # Not in the repo, therefore named estimates/assumptions in every result that uses them:
 i2c_assumptions:

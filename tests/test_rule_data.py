@@ -62,6 +62,9 @@ def test_excerpt_is_on_the_cited_page(yfile, where, c):
     ex = norm(c["excerpt"])
     if c["file"].endswith(".pdf"):
         assert any(ex in t for t in page_texts(path, c["page"])), f"excerpt not on {c['file']} p.{c['page']}: {ex!r}"
+        for cond in c.get("conditions", []):  # a recorded test condition must be the datasheet's own words
+            assert cond["kind"] in ("supply", "divider", "divider_current", "fixed", "range"), cond
+            assert any(norm(cond["text"]) in t for t in page_texts(path, c["page"])), f"condition not on p.{c['page']}: {cond['text']!r}"
         if c["file"].startswith("docs/datasheets/"):
             assert c.get("match") == index_match()[c["file"]], f"match type disagrees with INDEX.csv for {c['file']}"
     else:

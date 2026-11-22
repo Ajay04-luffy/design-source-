@@ -4,6 +4,7 @@ import collections
 import math
 import re
 
+from app.core.evidence import is_vendor
 from app.rules import data
 from app.rules.engine import Result, method
 from app.rules.values import parse_value
@@ -131,6 +132,8 @@ def decoupling(ctx, rule):
                 out.append(Result(rule.id, "NEEDS-REVIEW", f"{where}: {shared} (limit {pass_mm:g} mm); nearest capacitor {nearest:.1f} mm, "
                                   "possibly shared with another pin", refs=[ref] + ([own[1]] if own else []), nets=[net], locations=loc,
                                   evidence=[ctx.tool(f"board: one-to-one match gives {shared}; nearest {nearest:.2f} mm")]))
+    for r in out:  # one result per pin: the pin is part of the fingerprint (findings and run-to-run comparison)
+        r.detail = {**r.detail, "subject": r.message.split(":")[0][:80]}
     return out
 
 
@@ -389,7 +392,8 @@ def power_pin_rail(ctx, rule):
         (rmin, rmax, rcite), (pl, pcite) = rail, lim
         margin = (pl["max"] - rmax) / pl["max"]
         ev = [ctx.tool(f"netlist: {p['ref']}.{p['pin']} on {p['net']}"), data.citation(pcite)] + ([data.citation(rcite)] if rcite else [])
-        src = "cited" if rcite else "from the net name"
+        note = rcite and not is_vendor(rcite["file"])
+        src = "design note" if note else "cited" if rcite else "from the net name"
         msg = (f"{where} on {p['net']}: rail {rmin:g}–{rmax:g} V ({src}) vs recommended {pl['min']:g}–{pl['max']:g} V; "
                f"headroom {margin:.1%}")
         if rmax > pl["max"] or rmin < pl["min"]:
@@ -399,7 +403,10 @@ def power_pin_rail(ctx, rule):
         else:
             status = "PASS"
         out.append(Result(rule.id, status, msg, refs=[p["ref"]], nets=[p["net"]], evidence=ev, margin=round(margin, 4),
+                          detail={"design_note_basis": [f"{p['net']} {rmin:g}–{rmax:g} V: {rcite['excerpt'][:80]}"]} if note else {},
                           fix=None if status == "PASS" else f"check {where}'s supply against its datasheet limit"))
+    for r in out:  # one result per pin: the pin is part of the fingerprint (findings and run-to-run comparison)
+        r.detail = {**r.detail, "subject": r.message.split(":")[0][:80]}
     return out
 
 

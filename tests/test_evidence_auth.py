@@ -27,8 +27,12 @@ def test_evidence_must_be_located():
 
 def test_explain_rules():
     assert "AI reasoning" in explain([])
-    series = [Evidence(label="DATASHEET-CITED", file="a.pdf", page=1, match="series")]
+    series = [Evidence(label="DATASHEET-CITED", file="docs/datasheets/a.pdf", page=1, match="series")]
     assert "series-level" in explain(series)
+    note = [Evidence(label="DATASHEET-CITED", file="docs/Board-Stackup.md", section="Board-Stackup.md")]
+    assert note[0].label == "DESIGN-NOTE" and "context only" in explain(note)
+    with pytest.raises(ValueError):  # a PASS can't rest on design notes alone
+        Envelope(verdict="PASS", summary="s", explain_to_user="e", evidence=note)
 
 
 def test_fit_trims_long_lists():

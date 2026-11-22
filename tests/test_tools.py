@@ -67,7 +67,7 @@ def audit_count(db, tool):
 ALL_CALLS = [("design_overview", {}), ("get_block", {"key": "drv"}), ("get_component", {"refdes": "U10"}),
              ("get_net", {"name": "GND"}), ("trace_path", {"from": "U11", "to": "U12"}),
              ("search_docs", {"query": "TPS62933 input voltage"}), ("list_checks", {}), ("get_check", {"check_id": "CM5-09"}),
-             ("list_findings", {}), ("get_run", {"run": "erc"}), ("run_check", {"check_id": "PWR-05"})]
+             ("list_findings", {}), ("get_run", {"run": "erc"}), ("run_check", {"check_id": "MCU-07"})]
 WRITE_TOOLS = {"run_check", "run_erc", "run_drc", "create_report", "record_finding"}  # not read-only: start runs or add records
 OTHER_TOOLS = {"run_erc", "run_drc", "create_report", "record_finding", "get_report"}  # tested on their own below
 
@@ -292,11 +292,14 @@ def test_tool_evidence_dropped_without_run(tools_db, db):
 # ---------------------------------------------------------------- Phase 2 tools
 
 def test_run_check_automated_and_human(tools_db, db):
-    env = call("run_check", {"check_id": "pwr-05"})
-    assert env.verdict == "PASS" and env.evidence and env.data["results"][0]["rule"] == "hotswap_current_limit"
+    env = call("run_check", {"check_id": "mcu-07"})
+    assert env.verdict == "PASS" and env.evidence and env.data["results"][0]["rule"] == "boot0_level"
+    assert env.data["coverage"]["covered"] == env.data["coverage"]["total"] == 1 and "covered 1 of 1" in env.summary
     run = db.get(ToolRun, env.data["run_id"])
-    assert run.kind == "check" and run.status == "done" and run.args == ["PWR-05"]
-    assert db.scalar(select(CheckResult).where(CheckResult.check_id == "PWR-05").order_by(CheckResult.at.desc()).limit(1)).verdict == "PASS"
+    assert run.kind == "check" and run.status == "done" and run.args == ["MCU-07"]
+    assert db.scalar(select(CheckResult).where(CheckResult.check_id == "MCU-07").order_by(CheckResult.at.desc()).limit(1)).verdict == "PASS"
+    pwr05 = call("run_check", {"check_id": "PWR-05"})  # VPROG condition not met; the dissipation statement is uncovered
+    assert pwr05.verdict == "NEEDS-REVIEW" and pwr05.data["coverage"]["uncovered"] == ["Sense-resistor loss at 15 A = 0.56 W within its rating"]
     assert call("run_check", {"check_id": "CM5-09"}).verdict == "NEEDS-REVIEW"  # human check: evidence only
     with pytest.raises(LookupError):
         call("run_check", {"check_id": "NOPE-1"})

@@ -1,7 +1,7 @@
 """Digital interface rules pulled forward from Phase 4 (minimal): UART crossing, I2C addresses, I2C pull-up rise time."""
 import re
 
-from app.rules import data
+from app.rules import conditions, data
 from app.rules.engine import Result, method
 from app.rules.graph import GND, pulls
 from app.rules.values import parse_value
@@ -141,13 +141,14 @@ def i2c_pullup(ctx, rule):
                    f"ESTIMATE: bus speed assumed {a['mode']}-mode (set in firmware)"]
             rs = [parse_value(m.parts[c[0][0]]["value"]) * (1 + r_tol(m, c[0][0], est)) for c in ups]
             r = 1 / sum(1 / x for x in rs)  # parallel pull-ups
-            cpf, ev = 0.0, [ctx.tool(f"netlist: {line} pull-up {', '.join(c[0][0] + ' ' + m.parts[c[0][0]]['value'] for c in ups)}")]
+            cpf, ev, conds = 0.0, [ctx.tool(f"netlist: {line} pull-up {', '.join(c[0][0] + ' ' + m.parts[c[0][0]]['value'] for c in ups)}")], []
             for p in m.pins_on(line):
                 if p["ref"].startswith(("R", "TP")):
                     continue
                 cap = next((x for x in dd["pin_capacitance_pf"] if x["match"] in m.parts[p["ref"]]["value"]), None)
                 if cap:
                     cpf += cap["pf"]
+                    conds += [dict(c, text=f"{p['ref']} {c['text']}") for c in conditions.evaluate(m, p["ref"], cap["cite"].get("conditions"))]
                     if data.citation(cap["cite"]) not in ev:
                         ev.append(data.citation(cap["cite"]))
                 else:
@@ -161,6 +162,7 @@ def i2c_pullup(ctx, rule):
             out.append(Result(rule.id, "PASS" if tr <= limit else "FAIL",
                               f"{line}: rise time {tr:.0f} ns (R {r/1e3:.2f} k worst case, C {cpf:.0f} pF) vs {limit} ns; margin {mg:.0%}",
                               refs=[c[0][0] for c in ups], nets=[line], evidence=ev, estimates=est, margin=round(mg, 4),
-                              detail={"rise_ns": round(tr, 1), "r_ohm": round(r), "c_pf": round(cpf, 1), "trace_mm": round(length, 1)},
+                              detail={"rise_ns": round(tr, 1), "r_ohm": round(r), "c_pf": round(cpf, 1), "trace_mm": round(length, 1),
+                                      "conditions": conds},
                               fix=None if tr <= limit else f"lower the pull-up on {line} (rise time {tr:.0f} ns > {limit} ns)"))
     return out

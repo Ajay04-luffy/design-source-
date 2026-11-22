@@ -19,7 +19,6 @@ from app.rules import data
 from app.rules.engine import Result, method
 
 OUTER = ("F.Cu", "B.Cu")
-GEOM_TOL_MM = 0.1  # pads are modelled as plain rectangles: results this close to the need are not decided here
 INNER_SIGNAL = ("In2.Cu", "In3.Cu", "In5.Cu")
 
 
@@ -166,15 +165,13 @@ def track_current(ctx, rule):
                            excerpt="erode it by W/2 and test whether every terminal (the pads of one part on that net count as one terminal) still touches one single connected piece")]
             eff = (parallel[0] + parallel[1]) if parallel else w
             mg = (eff - need) / need
-            detail = {"narrowest_mm": w, "need_mm": need, "terminals": sorted(terms), "parallel": parallel, "family": cr["family"]}
+            detail = {"narrowest_mm": w, "need_mm": need, "terminals": sorted(terms), "parallel": parallel, "family": cr["family"],
+                      # the required width is the designer's own table ("calculated, not measured"): context, not proof
+                      "design_note_basis": [f"current rule {cr['family']}: {need:g} mm outer (schematic-reference current_rules)"]}
             head = f"{net} ({cr['family']}): narrowest section {w} mm" + (f" (F {parallel[0]} + B {parallel[1]} in parallel)" if parallel else "")
             if w == 0:
                 out.append(Result(rule.id, "FAIL", f"{head}: its current-path terminals are not joined by copper (an open link?)", nets=[net],
                                   refs=sorted(terms), evidence=ev, estimates=est, detail=detail, fix=f"connect the {net} terminals"))
-            elif not (ok or parallel) and need - GEOM_TOL_MM < eff:
-                out.append(Result(rule.id, "NEEDS-REVIEW", f"{head} vs required {need:g} mm: within this port's {GEOM_TOL_MM} mm "
-                                  "geometry tolerance (pad shapes approximated), so not decided here", nets=[net], refs=sorted(terms),
-                                  evidence=ev, estimates=est, margin=round(mg, 4), detail=detail))
             elif ok or parallel:
                 out.append(Result(rule.id, "PASS", f"{head} vs required {need:g} mm; margin {mg:.0%}", nets=[net], refs=sorted(terms),
                                   evidence=ev, estimates=est, margin=round(mg, 4), detail=detail))

@@ -1,7 +1,7 @@
 export type Verdict = "PASS" | "FAIL" | "NEEDS-REVIEW" | "BLOCKED" | "INFO" | "ERROR";
 
 export type Evidence = {
-  label: "TOOL-VERIFIED" | "DATASHEET-CITED" | "AI-REASONING";
+  label: "TOOL-VERIFIED" | "DATASHEET-CITED" | "DESIGN-NOTE" | "AI-REASONING";
   tool?: string;
   run_id?: string;
   file?: string;

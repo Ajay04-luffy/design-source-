@@ -5,9 +5,10 @@
 A web app plus a remote MCP server that help a professor review the rev A 3D-printer mainboard (in `design-source/`). The professor chats in his own Claude app, which calls our tools through a custom connector. The full spec is in `pcb-review-assistant-prompt.md`.
 
 ## Core rule
-Tools verify, and the user's own Claude explains. **The app makes no LLM calls**: no Anthropic SDK, no API key, no model names. Tools compute verdicts and evidence server-side. Every claim carries one of three labels:
+Tools verify, and the user's own Claude explains. **The app makes no LLM calls**: no Anthropic SDK, no API key, no model names. Tools compute verdicts and evidence server-side. Every claim carries one of four labels:
 - **TOOL-VERIFIED**, with a run ID
-- **DATASHEET-CITED**, with file, page and the exact/series match
+- **DATASHEET-CITED**, with file, page and the exact/series match: vendor documents only (`docs/datasheets/`, `hw/ref/`)
+- **DESIGN-NOTE**, the design package's own documents (schematic reference, notes, scripts): context only, never proof
 - **AI-REASONING**, which never counts as a PASS
 
 Never guess part values, pins or nets.
@@ -86,7 +87,8 @@ docker compose up -d --build    # web on http://127.0.0.1:8080 (everything binds
 docker compose exec api python -m app.ingest.run --docs     # ingest design + index documents (~7 min for docs)
 docker compose exec api python -m app.cli user create <name>      # web login
 docker compose exec api python -m app.cli token create <name>     # MCP connector token (shown once)
-docker compose exec api python -m pytest -q tests                 # ~5 min; uses database pcb_test
+docker compose exec api python -m pytest -q tests                 # ~6-12 min; uses database pcb_test
+scripts/fresh-clone-test.sh                                       # clone GitHub main into a temp folder, build, pytest (isolated)
 docker compose exec api python -m pytest -q -m slow tests/test_mutations.py   # mutation tests, ~5 min
 docker compose exec api python -m app.cli verify                  # run every rule now (also queued after each ERC run)
 docker compose exec api python -m app.mutate                      # mutation catch-rate table
@@ -144,4 +146,12 @@ Code under `app/`, `tests/` and `docs/` is bind-mounted, so restart a service to
 - **Findings from rules** have ids `R-<sha1 of the fingerprint>` (rule + refs + nets, or the message head for board-level results) and `source="rule"`; they appear in the feed collapsed under the verify run. A verify run is queued after every ERC run, as `system`.
 - **`record_finding` is append-only** (a `review_action` row attributed to the token's user) and never changes a tool verdict or a finding's status. The web UI's Accept/Reject still sets a finding's status.
 - **Reports:** inputs with md5 (the KiCad files the model used + the reference-validated package files), method, checks, findings, a board snapshot (kicad-cli SVG of the edge and courtyards with numbered markers), AI-labelled fixes, assumptions, ERC/DRC, all results; whole-board, check and block reports add the PASS spot-check list. The PDF is served only to logged-in users (`/api/reports/<id>/pdf`).
+- **Review round 1 (owner, 22 Nov):**
+  - **DESIGN-NOTE:** `Evidence` relabels any DATASHEET-CITED item outside `docs/datasheets/` and `hw/ref/` (one place, so no caller can mislabel). A PASS needs TOOL-VERIFIED or DATASHEET-CITED evidence; a PASS whose verdict rests on a design-note value (`detail["design_note_basis"]`: the current table, the VIN/VMOT/VG/VDDA rail ranges) is NEEDS-REVIEW.
+  - **Clause coverage:** `checks_map.yaml` splits each automated check into `statements` (rules, optional refs, or a note why uncovered). A check is PASS only when every statement is covered and passes; results report "covered N of M". Human checks get a sentence split, 0 covered.
+  - **Datasheet test conditions:** a cite may list `conditions` (`supply`, `divider`, `divider_current`, `fixed`, `range`), evaluated from the netlist in `rules/conditions.py`; "not met" or "unverified" keeps a result out of PASS. `range` (validity over the rated temperature range) is recorded, not blocking. The condition text must be on the cited page (test). TPS2493: VPROG is 0.44 V in the design, the threshold is specified at 4 V. AT24C32 pin capacitance: specified at Vcc = 5 V, TA = 25 °C.
+  - **PWR-05's load** is the fuse rating in the netlist value (F1/F2 "15A"), not the power-tree note.
+  - **track_current: 0 % tolerance** (as `hc_check.py`): HE0_P 3.45 < 3.5 mm is a FAIL.
+  - **Per-pin rules** (decoupling, power_pin_rail) put the pin in `detail["subject"]`, which is part of the fingerprint.
+  - **Symbol-font junk** (`/c45 /g90 /uni…`) counts as garbled text: 43 pages in 7 datasheets re-extracted with pdftotext.
 - **Mutation 6 narrows a BRK_M 2.0 mm segment, not +24V_HTR:** the heater bus current flows in pours, and every +24V_HTR track outside them is a 0.15–0.4 mm side link, so narrowing one is correctly not a defect.
