@@ -35,6 +35,8 @@ def version_id(root):
 
 
 def git_hash():
+    if os.environ.get("DESIGN_GIT_HASH"):  # set by scripts/design-refresh.sh: the container has no git checkout
+        return os.environ["DESIGN_GIT_HASH"]
     try:
         return subprocess.run(["git", "rev-parse", "HEAD"], cwd=DESIGN_SOURCE, capture_output=True, text=True).stdout.strip() or None
     except OSError:

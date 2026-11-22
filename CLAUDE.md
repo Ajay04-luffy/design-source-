@@ -63,7 +63,9 @@ Never guess part values, pins or nets.
   - `auth.py`: tokens, argon2 passwords, per-IP failure rate limit
   - `kicad_runs.py`: ERC/DRC with every check on, in a temporary side-by-side copy
   - `worker.py`: Postgres queue
-  - `cli.py`: tokens, users, audit, `verify`
+  - `cli.py`: tokens, users and roles (`user create <n> --role owner|reviewer|layout`, `user role`), audit, `verify`, `design refresh`
+  - `refresh.py`: design refresh (re-ingest, ERC, DRC, verify; marks findings "new/fixed in version X")
+  - `sim/templates.py`: bench templates for "New simulation"
   - `seed/known_findings.yaml`: KO-01…KO-15
 - **`web/`:** Vite + React + Tailwind, served by nginx, which proxies `/api` and `/mcp`.
   - `src/kicanvas.ts` drives KiCanvas internals.
@@ -75,6 +77,7 @@ Never guess part values, pins or nets.
   - `phase0/`: frozen Phase 0 evidence scripts
   - `mcp-inspector-test.sh`
   - `ui-e2e.sh`
+  - `design-refresh.sh`: the owner pulls main on the host, then refreshes in the api container
 - **`docs/`:** `DEPLOYMENT.md`, `CONNECTOR-SETUP.md`. **`docs-generated/`:** Phase 0 outputs.
 - **`data/`** (gitignored, root only: the rule is `/data/`): design copies, `runs/<run_id>/` raw ERC/DRC JSON, `reports/<id>/` and `reports/mutations/<ts>/`, cloudflared credentials.
 
@@ -106,6 +109,7 @@ docker compose exec api python -m app.sim.loop                    # buck loops (
 docker compose exec api python -m tests.rag_eval                  # retrieval eval on the live index
 scripts/mcp-inspector-test.sh   # MCP end to end with the official Inspector (throwaway token)
 scripts/ui-e2e.sh               # browser check of the UI (needs playwright-cli; throwaway user)
+scripts/design-refresh.sh       # owner: pull main, re-ingest, ERC/DRC/verify, mark new/fixed findings
 ```
 Code under `app/`, `tests/` and `docs/` is bind-mounted, so restart a service to pick up changes. The web image must be rebuilt (`docker compose up -d --build web`).
 
@@ -144,6 +148,12 @@ Code under `app/`, `tests/` and `docs/` is bind-mounted, so restart a service to
 - **Findings have `scope`** (`parts` or `board`). Board-level ones (KO-01, KO-11, KO-12) are excluded from block pills and shown once in the top bar.
 - **PDF extraction:** pypdf, then `pdftotext -layout` for pages with 3 or more glued tokens of 20+ letters (`docs.glued`).
 - **Feed:** findings, check results and ERC/DRC runs, newest first. Audit lookups appear only with "Show lookups". Reviews target `finding:<id>`, `check_result:<id>` or `tool_run:<id>`.
+
+### Roles and layout workflow (23 Nov)
+- **Roles** live in `web_user.role`: owner (aj), reviewer (harsha), layout (anoop). All can review. Admin (tokens, users, design refresh) has no web or MCP route; it is the CLI on the owner's host. A test asserts this.
+- **Accounts:** don't create anoop's account or token. The owner runs `user create anoop --role layout` and `token create anoop`.
+- **Layout items:** `services.is_layout()` covers KO-01, KO-12, KO-16, rule `track_current` and `ING-FOOTPRINT`; DRC runs are added in the feed. Rule findings carry `rule_id`.
+- **Design refresh:** the container has no git checkout, so the pull happens in `scripts/design-refresh.sh`. Each refresh clears the earlier marks, so `finding.change` shows what the latest refresh changed. The workflow is in `docs/LAYOUT-WORKFLOW.md`.
 
 ### Phase 3 decisions
 - **Models:** vendor files only via `scripts/fetch-models.sh` (host, sha-pinned, never committed, encrypted files refused). Every model, vendor or behavioral, must reproduce at least one cited datasheet figure (a `model_validation` run per figure, tied to the model's sha256) before a check may use it; unvalidated -> NEEDS-REVIEW. Weak validations (the figure was also used in the fit) are labelled in `model_map.yaml`.

@@ -37,8 +37,10 @@ def probe_expr(p, x):
     return re.sub(r"\bi\(\s*([^)]+?)\s*\)", lambda m: i(m.group(1)), out)
 
 
-def measure_one(meas, xs, ys):
+def measure_one(meas, xs, ys, vec=None):
     a = meas.args
+    if meas.fn == "phase_margin":  # needs the phase vector too (args.phase = its probe name)
+        return measure.phase_margin(xs, ys, vec[a["phase"]])[1]
     if meas.fn in ("final",):
         return measure.final(xs, ys)
     if meas.fn in ("average", "maximum", "minimum"):
@@ -133,13 +135,17 @@ def execute(scenario_id, user="system", design_root=None):
 
 
 def _run(spec, h, rid, scenario_id, m):
-    if spec.template:
-        raise ValueError("bench templates are added in Phase 3 step 4")
     values = {meas.name: [] for meas in spec.measurements}
     est, plot, used, logs = [], None, [], []
     for label, bindings, seed in variants(spec):
-        with session() as s:
-            x = netlist.extract(m, spec.refs, bindings, seed=seed, session=s, overrides=spec.models)
+        if spec.template:  # a code-built bench: no sweep or Monte Carlo of its parts
+            from app.sim import templates
+            if label != "nominal":
+                continue
+            x = templates.bench(m, spec)
+        else:
+            with session() as s:
+                x = netlist.extract(m, spec.refs, bindings, seed=seed, session=s, overrides=spec.models)
         used = used or x["models"]
         est += [e for e in x["estimates"] if e not in est]
         probes = list({p.label(): p for p in spec.probes + [meas.probe for meas in spec.measurements]}.values())
@@ -154,7 +160,7 @@ def _run(spec, h, rid, scenario_id, m):
             raise RuntimeError(f"ngspice failed on {label}: {res['log'][-600:]}")
         vec = {p.label(): res["vectors"][str(k + 1)] for k, p in enumerate(probes)}
         for meas in spec.measurements:
-            values[meas.name].append(measure_one(meas, res["vectors"]["x"], vec[meas.probe.label()]))
+            values[meas.name].append(measure_one(meas, res["vectors"]["x"], vec[meas.probe.label()], vec))
         if plot is None:  # the nominal waveforms, decimated, for the simulation screen and the report
             plot = {"x": decimate(res["vectors"]["x"], res["vectors"]["x"])[0],
                     "series": {lbl: decimate(res["vectors"]["x"], ys)[1] for lbl, ys in vec.items()}}

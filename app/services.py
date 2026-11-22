@@ -96,6 +96,15 @@ def checks_mentioning(s, ref, value):
     return out
 
 
+LAYOUT_FINDINGS = {"KO-01", "KO-12", "KO-16"}  # open links, fast-pair routing, VMOT_P via joints
+LAYOUT_RULES = {"track_current"}
+
+
+def is_layout(f):
+    """Board-side findings for the layout collaborator (DRC runs are added by the feed)."""
+    return f.id in LAYOUT_FINDINGS or f.rule_id in LAYOUT_RULES or f.id.startswith("ING-FOOTPRINT")
+
+
 def findings_touching(s, refs=(), nets=(), include_board=True):
     fs = s.scalars(select(Finding).where(Finding.status != "SUPERSEDED")).all()
     if not include_board:
@@ -130,6 +139,8 @@ def run_view(r):
 
 def run_verdict(summary):
     """FAIL only when an item needing attention is an error (e.g. unconnected items); warnings alone need review."""
+    if summary and "fixed" in summary and "runs" in summary:  # design refresh
+        return "NEEDS-REVIEW" if summary["new"] else "INFO"
     if summary and "by_status" in summary:  # verify run: worst rule result
         bs = summary["by_status"]
         return "FAIL" if bs["FAIL"] else "NEEDS-REVIEW" if bs["NEEDS-REVIEW"] or bs["BLOCKED"] else "PASS"
@@ -145,6 +156,10 @@ def run_verdict(summary):
 def run_line(kind, r):
     if r is None:
         return f"{kind.upper()}: not run yet"
+    if kind == "refresh":
+        sm = r.summary
+        same = "design unchanged" if sm["from"] == sm["to"] else f"design {sm['from']} -> {sm['to']}"
+        return f"DESIGN REFRESH: {same}; {len(sm['new'])} new, {len(sm['fixed'])} fixed finding(s); ERC, DRC and verify re-run"
     if kind == "verify":
         sm, cs = r.summary, list((r.summary or {}).get("checks", {}).values())
         return (f"VERIFY: {sm['results']} rule results ({', '.join(f'{n} {k}' for k, n in sm['by_status'].items() if n)}); "

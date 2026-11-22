@@ -99,7 +99,7 @@ def _run(rid, vid, erc_sm, model):
                             severity=sev.get(x.rule_id, "medium"), verdict="FAIL",
                             status="OPEN" if not old or old.status == "FIXED" else old.status,
                             evidence=[e.model_dump(exclude_none=True) for e in x.evidence], refs=x.refs, nets=x.nets,
-                            scope="parts" if x.refs or x.nets else "board", locations=x.locations, note=x.fix,
+                            scope="parts" if x.refs or x.nets else "board", locations=x.locations, note=x.fix, rule_id=x.rule_id,
                             **({"created_at": old.created_at} if old else {})))
         fixed = [f for fid, f in prior.items() if fid not in fails and f.status != "FIXED"]
         for f in fixed:

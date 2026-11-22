@@ -54,12 +54,27 @@ def user_for_token(s, token):
     return t.user if t else None
 
 
-def set_password(s, name, password):
+ROLES = ("owner", "reviewer", "layout")  # all can review; token/user admin and design refresh are the owner's (CLI on the host)
+
+
+def set_password(s, name, password, role=None):
     if len(password) < 12:
         raise ValueError("password must be at least 12 characters")
-    u = s.get(WebUser, name) or WebUser(name=name, password_hash="")
+    u = s.get(WebUser, name) or WebUser(name=name, password_hash="", role="reviewer")
     u.password_hash = _ph.hash(password)
+    if role:
+        set_role(s, u, role)
     s.merge(u)
+
+
+def set_role(s, u, role):
+    if role not in ROLES:
+        raise ValueError(f"role must be one of {', '.join(ROLES)}")
+    u.role = role
+
+
+def roles(s):
+    return {u.name: u.role for u in s.scalars(select(WebUser))}
 
 
 def check_password(s, name, password):

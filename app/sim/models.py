@@ -36,6 +36,12 @@ def behavioral_text(mid, spec):
             p.update(kp=round(kp, 4), rd=f"{r['value'] - 1 / (kp * (r['vgs'] - p['vth'])):.6g}")
             if "ciss" in p:
                 p["cgs"] = f"{p['ciss'] - p['crss']:.6g}"
+    if spec.get("fit") == "schottky":  # N = 1: V = Vt ln(I / IS) + I RS through two cited points
+        import math
+        vt = 0.02585
+        a1, a2 = spec["params"]["vf1"], spec["params"]["vf2"]
+        rs = (a2["value"] - a1["value"] - vt * math.log(a2["i"] / a1["i"])) / (a2["i"] - a1["i"])
+        p.update(rs=f"{rs:.6g}", is_=f"{a1['i'] * math.exp(-(a1['value'] - a1['i'] * rs) / vt):.6g}")
     if "av" in p and "gm" in p:  # averaged error amplifier: output resistance from the dc gain
         p["rea"] = f"{p['av'] / p['gm']:.6g}"
     return spec["template"].format(name=f"{mid}_vd", **p)

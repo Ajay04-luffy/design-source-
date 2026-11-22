@@ -111,13 +111,24 @@ function Card({ i, active, onSelect, reload }: { i: FeedItem; active: boolean; o
           {i.scope === "board" ? " · board-level" : ""}
         </span>
         {i.status && i.status !== "OPEN" && <span className="text-xs text-zinc-500">· {i.status.toLowerCase()}</span>}
+        {i.change && (
+          <span className={`rounded px-1 text-xs ${i.change.startsWith("fixed") ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300" : "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300"}`}>
+            {i.change}
+          </span>
+        )}
         <span className="ml-auto shrink-0 text-xs text-zinc-400">
-          {i.user ? `${i.user} · ` : ""}
+          {i.user ? `${i.user}${i.role ? ` (${i.role})` : ""} · ` : ""}
           {when(i.at)}
         </span>
       </header>
       <p className="mt-1.5">{i.title}</p>
       {i.note && <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">{i.note}</p>}
+      {(i.sims ?? []).length > 0 && (
+        <p className="mt-1 text-xs">
+          Simulations:{" "}
+          {i.sims!.map((x) => <a key={x.id} href={`/sim/${x.id}`} className="text-sky-700 underline dark:text-sky-400" style={{ marginRight: 8 }}>{x.name}</a>)}
+        </p>
+      )}
       {i.detail && i.detail.all_checks_on && <RunBreakdown r={i.detail} />}
       {(i.runs ?? 0) > 1 && (
         <p className="mt-1 text-xs text-zinc-500">
@@ -137,7 +148,7 @@ function Card({ i, active, onSelect, reload }: { i: FeedItem; active: boolean; o
         <ul className="mt-2 space-y-0.5 border-l-2 border-zinc-200 pl-2 text-xs dark:border-zinc-700">
           {i.reviews.map((r, n) => (
             <li key={n}>
-              <span className="font-medium">{r.user}</span> {r.action === "comment" ? "commented" : `${r.action}ed`}
+              <span className="font-medium">{r.user}</span>{r.role && <span className="text-zinc-500"> ({r.role})</span>} {r.action === "comment" ? "commented" : `${r.action}ed`}
               {r.comment ? `: ${r.comment}` : ""} <span className="text-zinc-400">{when(r.at)}</span>
             </li>
           ))}

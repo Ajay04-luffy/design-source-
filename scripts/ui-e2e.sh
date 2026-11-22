@@ -28,6 +28,10 @@ checks = {
   "KO-16 link opens the board with 16 via rings": "rings mark 16 locations" in r["ko16"],
   "design targets page lists pending targets": r.get("targetsPending", 0) >= 1,
   "simulation screen draws the Plotly chart and the models": r.get("simPlot", 0) >= 1 and r.get("simModels") == 1,
+  "simulations list filters by check (PWR-16)": r.get("simRows", 0) >= 2,
+  "new simulation from a template opens a draft": r.get("simDraft") == 1,
+  "draft is confirmed and queued": r.get("simQueued") == 1,
+  "Layout filter shows KO-16 and DRC, hides KO-03": r.get("layoutKO16", 0) >= 1 and r.get("layoutKO03") == 0 and r.get("layoutDrc", 0) >= 1,
 }
 for k, ok in checks.items():
     print("PASS " if ok else "FAIL ", k)

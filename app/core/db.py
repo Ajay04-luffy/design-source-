@@ -47,4 +47,7 @@ UPGRADES = [
     "ALTER TABLE finding ADD COLUMN IF NOT EXISTS scope varchar(8) DEFAULT 'parts'",
     "ALTER TABLE finding ADD COLUMN IF NOT EXISTS locations json DEFAULT '[]'",
     "ALTER TABLE job ALTER COLUMN kind TYPE varchar(24)",
+    "ALTER TABLE web_user ADD COLUMN IF NOT EXISTS role varchar(16) DEFAULT 'reviewer'",
+    "ALTER TABLE finding ADD COLUMN IF NOT EXISTS rule_id varchar(40)",
+    "ALTER TABLE finding ADD COLUMN IF NOT EXISTS change varchar(64)",
 ]

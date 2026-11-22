@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-23: Simulations page, roles and the layout workflow (before Phase 4)
+- **Simulations page** (`/sims`, top-bar link): every scenario with checks, status (draft / confirmed / run), verdict, models (vendor/behavioral), author and time; filter by check and block.
+- **New simulation from a bench template:** hot-swap inrush and short, buck start-up, load step and loop, brake trip, gate drive. Each opens as a draft for the usual confirm-and-run. The ideal-diode template is listed as unavailable: there's no usable LM74700 model.
+  - New behavioral PDS760 Schottky (cited Vf points; weak validation). The TPS54560 vendor pin map was added for the buck templates.
+- **Simulation links** on feed items and in the check panel.
+- **Roles:** owner (aj), reviewer (harsha), layout (anoop), shown next to names in the feed and on reviews. Everyone can review. Token/user admin and design refresh are CLI-only, on the owner's host.
+- **Layout filter** (feed and blocks panel): KO-01, KO-12, KO-16, track-current failures, DRC runs and footprint mismatches.
+- **`design refresh`:** `scripts/design-refresh.sh` pulls main on the host, then `python -m app.cli design refresh --no-pull` re-ingests, re-runs ERC, DRC and verify, and records the version and git hash. Findings it created or fixed show "new in version X" or "fixed in version X".
+- **`docs/LAYOUT-WORKFLOW.md`** for the layout collaborator.
+
 ## 2026-11-23: Phase 3 (SPICE, scenario specs, model library), awaiting review
 - **Model library:** vendor models fetched on the host with pinned sha256 (TPS2493, TPS54560, UCC27524); 12 behavioral models from cited datasheet values. Every model reproduces at least one cited figure (validation runs); unvalidated models block a PASS.
 - **TPS2493:** syntax-only translation (TABLE -> clamped pwl, numbers unchanged) fixes the gate drive in ngspice; the translated model passes 3 figures but can't run the board circuit, so the behavioral model decides (estimate); reduced-bench cross-check agrees within 1 %.

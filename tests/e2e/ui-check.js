@@ -44,6 +44,22 @@ async page => {
     out.simModels = await page.locator('h2', { hasText: 'Models used' }).count();
     await page.screenshot({ path: '/tmp/pcbr-ui-sim.png' });
   }
+  await page.goto('http://127.0.0.1:8080/sims?check=PWR-16');
+  await page.waitForSelector('text=PWR-16 brake');
+  out.simRows = await page.locator('tbody tr').count();
+  await page.getByRole('button', { name: 'New simulation' }).click();
+  await page.getByRole('button', { name: /Brake clamp trip/ }).click();
+  await page.waitForURL(/\/sim\/\d+$/, { timeout: 120000 });
+  await page.waitForSelector('text=A draft: edit it');
+  out.simDraft = 1;
+  await page.getByRole('button', { name: 'Confirm and run' }).first().click();
+  await page.waitForSelector('text=Confirmed and queued');
+  out.simQueued = 1;
+  await page.goto('http://127.0.0.1:8080/?layout=1');
+  await page.locator('article', { hasText: 'VMOT_P' }).first().waitFor();
+  out.layoutKO16 = await page.locator('article', { hasText: 'KO-16' }).count();
+  out.layoutKO03 = await page.locator('article', { hasText: 'KO-03' }).count();
+  out.layoutDrc = await page.locator('article', { hasText: 'DRC:' }).count();
   await page.goto('http://127.0.0.1:8080/');
   await page.waitForSelector('#search');
   await page.fill('#search', 'U10');

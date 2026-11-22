@@ -20,6 +20,9 @@ def parse(spec):
 def preflight(sc):
     """Fail early on what would fail the run: unknown parts, parts without a model, unbound boundary nets."""
     if sc.template:
+        from app.sim import templates
+        if sc.template not in templates.TEMPLATES:
+            raise NotFound(f"unknown bench template {sc.template!r}")
         return
     from app.core.db import DESIGN_SOURCE
     from app.ingest.model import build_model

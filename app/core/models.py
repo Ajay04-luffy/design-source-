@@ -124,6 +124,8 @@ class Finding(Base):
     scope: Mapped[str] = mapped_column(String(8), default="parts")  # parts | board (shown once at board level)
     locations: Mapped[list] = mapped_column(JSON, default=list)  # board points [{x, y, net, label}] (mm, board coordinates)
     note: Mapped[str | None] = mapped_column(Text)
+    rule_id: Mapped[str | None] = mapped_column(String(40))  # rule findings: the rule that raised it
+    change: Mapped[str | None] = mapped_column(String(64))  # set by design refresh: "new in version X" | "fixed in version X"
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -236,6 +238,7 @@ class WebUser(Base):
     __tablename__ = "web_user"
     name: Mapped[str] = mapped_column(String(64), primary_key=True)
     password_hash: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(16), default="reviewer")  # owner | reviewer | layout (auth.ROLES)
 
 
 class AuthFailure(Base):

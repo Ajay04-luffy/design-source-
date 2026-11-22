@@ -29,6 +29,7 @@ export type FeedItem = {
   severity?: string;
   status?: string;
   check_id?: string;
+  sims?: { id: number; name: string; verdict: string | null }[];
   title: string;
   note?: string;
   source?: string;
@@ -37,9 +38,12 @@ export type FeedItem = {
   refs: string[];
   nets: string[];
   user?: string | null;
+  role?: string | null;
+  layout?: boolean;
+  change?: string | null;
   via?: string;
   at: string;
-  reviews: { user: string; action: string; comment?: string; at: string }[];
+  reviews: { user: string; role?: string | null; action: string; comment?: string; at: string }[];
   runs?: number;
   locations?: number;
   detail?: RunView | null;

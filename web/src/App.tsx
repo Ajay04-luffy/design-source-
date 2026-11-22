@@ -4,9 +4,10 @@ import { EvidenceLine, VerdictBadge } from "./Badges";
 import Feed from "./Feed";
 import Sim from "./Sim";
 import Targets from "./Targets";
+import Sims from "./Sims";
 import Viewer, { Highlight } from "./Viewer";
 
-type Block = { key: string; no: number; title: string; parts: number; checks: number; pill: string; open_findings: number };
+type Block = { key: string; no: number; title: string; parts: number; checks: number; pill: string; open_findings: number; layout: { id: string; title: string; status: string }[] };
 type CheckRow = { id: string; block: string; type: string; method: string; status: string; text: string };
 type SearchRes = {
   parts: { ref: string; value: string; block: string }[];
@@ -32,6 +33,7 @@ export default function App() {
   if (location.pathname === "/help/connector") return <Help />;
   if (location.pathname.startsWith("/sim/")) return <Sim id={location.pathname.split("/")[2]} />;
   if (location.pathname === "/targets") return <Targets />;
+  if (location.pathname === "/sims") return <Sims />;
   return <Main me={me} onLogout={() => setMe(null)} />;
 }
 
@@ -95,6 +97,7 @@ function Main({ me, onLogout }: { me: string; onLogout: () => void }) {
   const [overview, setOverview] = useState<Envelope | null>(null);
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [lookups, setLookups] = useState(false);
+  const [layout, setLayout] = useState(new URLSearchParams(location.search).get("layout") === "1");
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [hl, setHl] = useState<Highlight>({ refs: init.refs, nets: init.nets, finding: init.finding, seq: 0 });
   const [selected, setSelected] = useState<string | null>(init.finding ? `finding:${init.finding}` : null);
@@ -152,6 +155,7 @@ function Main({ me, onLogout }: { me: string; onLogout: () => void }) {
         )}
         <div className="ml-auto flex items-center gap-2 text-sm">
           <button className={btn} onClick={() => setReports(!reports)} aria-expanded={reports}>Reports</button>
+          <a href="/sims" className="text-sky-700 underline dark:text-sky-400">Simulations</a>
           <a href="/targets" className="text-sky-700 underline dark:text-sky-400">Design targets</a>
           <a href="/help/connector" className="text-sky-700 underline dark:text-sky-400">Open in Claude</a>
           <span className="text-zinc-500">{me}</span>
@@ -169,7 +173,11 @@ function Main({ me, onLogout }: { me: string; onLogout: () => void }) {
             <Search onPart={(r) => show([r], [])} onNet={(n) => show([], [n])} onCheck={setCheck} />
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <RunButtons reload={loadFeed} guard={guard} />
-              <label className="ml-auto flex items-center gap-1.5">
+              <label className="ml-auto flex items-center gap-1.5" title="Board-side items only: open links, fast-pair routing, via joints, track current, DRC, footprints">
+                <input type="checkbox" checked={layout} onChange={(e) => setLayout(e.target.checked)} />
+                Layout
+              </label>
+              <label className="flex items-center gap-1.5">
                 <input type="checkbox" checked={lookups} onChange={(e) => setLookups(e.target.checked)} />
                 Show lookups
               </label>
@@ -178,7 +186,7 @@ function Main({ me, onLogout }: { me: string; onLogout: () => void }) {
           {reports && <ReportsPanel onClose={() => setReports(false)} guard={guard} />}
           {check && <CheckPanel id={check} onClose={() => setCheck(null)} onShow={show} reload={loadFeed} guard={guard} />}
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
-            <Feed items={feed} selected={selected} reload={loadFeed} onSelect={(i) => show(i.refs, i.nets, i.target)} />
+            <Feed items={layout ? feed.filter((i) => i.layout) : feed} selected={selected} reload={loadFeed} onSelect={(i) => show(i.refs, i.nets, i.target)} />
           </div>
         </section>
         <section className="flex min-h-[60vh] flex-1 flex-col lg:min-h-0">
@@ -186,7 +194,7 @@ function Main({ me, onLogout }: { me: string; onLogout: () => void }) {
             <Viewer highlight={hl} />
           </div>
           <div className="min-h-0 flex-[2] overflow-y-auto">
-            <Blocks blocks={blocks} onCheck={setCheck} guard={guard} />
+            <Blocks blocks={blocks} onCheck={setCheck} guard={guard} layout={layout} onFinding={(id) => show([], [], `finding:${id}`)} />
           </div>
         </section>
       </div>
@@ -292,6 +300,12 @@ function CheckPanel({ id, onClose, onShow, reload, guard }: {
           {env.evidence.map((e, n) => <EvidenceLine key={n} e={e} />)}
         </ul>
       )}
+      {(env.data?.sims ?? []).length > 0 && (
+        <p className="mt-2 text-xs">
+          Simulations:{" "}
+          {env.data.sims.map((x: any) => <a key={x.id} href={`/sim/${x.id}`} className="text-sky-700 underline dark:text-sky-400" style={{ marginRight: 8 }}>{x.name}{x.verdict ? ` (${x.verdict.toLowerCase()})` : ""}</a>)}
+        </p>
+      )}
       <p className="mt-2 text-xs text-zinc-500">{env.explain_to_user}</p>
     </div>
   );
@@ -344,12 +358,39 @@ function ReportsPanel({ onClose, guard }: { onClose: () => void; guard: (p: Prom
   );
 }
 
-function Blocks({ blocks, onCheck, guard }: { blocks: Block[]; onCheck: (id: string) => void; guard: (p: Promise<any>) => Promise<any> }) {
+function Blocks({ blocks, onCheck, guard, layout, onFinding }: {
+  blocks: Block[]; onCheck: (id: string) => void; guard: (p: Promise<any>) => Promise<any>; layout: boolean; onFinding: (id: string) => void;
+}) {
   const [open, setOpen] = useState<string | null>(null);
   const [rows, setRows] = useState<CheckRow[]>([]);
   useEffect(() => {
     if (open) guard(api<Envelope>(`/api/checks?block=${open}`).then((e) => setRows(e.data.checks)));
   }, [open, guard]);
+  if (layout) {
+    const withItems = blocks.filter((b) => b.layout.length);
+    return (
+      <div className="p-3 text-sm">
+        <p className="text-xs text-zinc-500">Layout: board-side findings by block. Board-wide ones (KO-01, KO-12, KO-16) and DRC runs are in the feed.</p>
+        {withItems.length === 0 && <p className="mt-2 text-zinc-500">No block has board-side findings.</p>}
+        <ul className="mt-2 space-y-2">
+          {withItems.map((b) => (
+            <li key={b.key}>
+              <span className="font-medium">{b.title}</span>
+              <ul className="ml-3 mt-0.5 space-y-0.5 text-xs">
+                {b.layout.map((f) => (
+                  <li key={f.id}>
+                    <button className="text-left hover:underline" onClick={() => onFinding(f.id)}>
+                      <span className="font-mono">{f.id}</span> {f.title} {f.status !== "OPEN" && <span className="text-zinc-500">({f.status.toLowerCase()})</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
   return (
     <table className="w-full text-sm">
       <caption className="sr-only">Functional blocks and their checks</caption>

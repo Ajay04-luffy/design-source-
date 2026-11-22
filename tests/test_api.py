@@ -38,7 +38,7 @@ def test_login_and_rate_limit(client):
     r = login(client, ip="192.0.2.99")  # even the right password is refused while blocked
     assert r.status_code == 429 and "try again in" in r.json()["detail"] and r.headers["retry-after"]
     assert login(client, ip="192.0.2.50").status_code == 200  # other IP unaffected
-    assert client.get("/api/me").json() == {"user": "prof"}
+    assert client.get("/api/me").json() == {"user": "prof", "role": "reviewer"}
     with session() as s:
         s.execute(delete(AuthFailure))
 
@@ -205,3 +205,17 @@ def test_scenario_screen_api_edit_makes_a_new_draft(client):
     with session() as s:
         s.execute(delete(Job).where(Job.id == job))
     assert client.get("/api/scenarios/999999").status_code == 404
+
+
+def test_templates_build_drafts_and_list(client):
+    """Every available template builds a valid draft from the board; the ideal-diode one says why it can't."""
+    c = client
+    login(c)
+    ts = c.get("/api/sim-templates").json()
+    assert any(t["id"] == "ideal_diode" and not t["available"] and "LM74700" in t["why"] for t in ts)
+    for t in [t for t in ts if t["available"]]:
+        r = c.post("/api/scenarios", json={"template": t["id"]})
+        assert r.status_code == 200, (t["id"], r.text)
+        assert r.json()["state"] == "draft"
+    assert c.post("/api/scenarios", json={"template": "ideal_diode"}).status_code == 422
+    assert c.get("/api/scenarios?check=PWR-16").status_code == 200

@@ -110,8 +110,8 @@ def logout(request: Request):
 
 
 @app.get("/api/me")
-def me(u=Depends(user)):
-    return {"user": u}
+def me(u=Depends(user), s=Depends(db)):
+    return {"user": u, "role": auth.roles(s).get(u)}
 
 
 # ---------------------------------------------------------------- design data
@@ -145,10 +145,12 @@ def blocks(u=Depends(user), s=Depends(db)):
     for b in s.scalars(select(Block).where(Block.version_id == v.id).order_by(Block.no)):
         checks = s.scalars(select(Check).where(Check.id.in_(b.check_ids))).all()
         fs = services.findings_touching(s, refs=b.refs, include_board=False)  # KO-01 etc. are shown once, board-wide
+        lay = [f for f in services.findings_touching(s, refs=b.refs, nets=b.rails) if services.is_layout(f) and f.scope != "board"]
         out.append({"key": b.key, "no": b.no, "title": b.title, "type": b.generic_type, "parts": len(b.refs),
                     "rails": b.rails, "checks": len(checks),
                     "status": {k: sum(c.status == k for c in checks) for k in ("PASS", "FAIL", "NEEDS-REVIEW", "BLOCKED")},
-                    "open_findings": sum(f.status == "OPEN" for f in fs), "pill": block_pill(checks, fs)})
+                    "open_findings": sum(f.status == "OPEN" for f in fs), "pill": block_pill(checks, fs),
+                    "layout": [{"id": f.id, "title": f.title, "status": f.status} for f in lay]})
     return out
 
 
@@ -159,7 +161,9 @@ def checks(block: str | None = None, status: str | None = None, u=Depends(user),
 
 @app.get("/api/checks/{check_id}")
 def check(check_id: str, u=Depends(user), s=Depends(db)):
-    return services.get_check(s, check_id, record=False)
+    env = services.get_check(s, check_id, user=u, via="web", record=False)
+    env.data["sims"] = [{"id": x["id"], "name": x["name"], "verdict": x["verdict"]} for x in scenario_rows(s, check=env.data["id"])]
+    return env
 
 
 @app.post("/api/checks/{check_id}/run")
@@ -245,9 +249,9 @@ def connector_help(u=Depends(user)):
 # ---------------------------------------------------------------- findings feed
 
 def reviews_for(s, targets):
-    out = {}
+    out, role_of = {}, auth.roles(s)
     for r in s.scalars(select(ReviewAction).where(ReviewAction.target.in_(targets)).order_by(ReviewAction.at)):
-        out.setdefault(r.target, []).append({"user": r.user, "action": r.action, "comment": r.comment, "at": r.at})
+        out.setdefault(r.target, []).append({"user": r.user, "role": role_of.get(r.user), "action": r.action, "comment": r.comment, "at": r.at})
     return out
 
 
@@ -261,7 +265,7 @@ def feed(lookups: bool = False, limit: int = 100, u=Depends(user), s=Depends(db)
                       "group": "rule" if f.source == "rule" else None,  # shown collapsed under the verify run
                       "evidence": [e.model_dump(exclude_none=True) for e in services.finding_evidence(s, f)],
                       "refs": f.refs, "nets": [] if f.locations else f.nets, "locations": len(f.locations or []),
-                      "user": None, "at": f.created_at})
+                      "layout": services.is_layout(f), "change": f.change, "user": None, "at": f.created_at})
     # one item per check (its latest result) and per tool (its latest finished run): re-runs update, never duplicate
     latest_cr, n_cr = {}, {}
     for r in s.scalars(select(CheckResult).order_by(CheckResult.at.desc())):
@@ -273,7 +277,7 @@ def feed(lookups: bool = False, limit: int = 100, u=Depends(user), s=Depends(db)
         items.append({"kind": "check_result", "target": f"check_result:{r.id}", "id": r.check_id, "verdict": r.verdict,
                       "check_id": r.check_id, "title": r.summary, "evidence": r.evidence, "refs": [], "nets": [],
                       "user": r.user, "via": r.via, "at": r.at, "runs": n_cr[r.check_id]})
-    for kind in ("erc", "drc", "verify"):
+    for kind in ("erc", "drc", "verify", "refresh"):
         runs = [t for t in s.scalars(select(ToolRun).where(ToolRun.kind == kind).order_by(ToolRun.created_at.desc()))
                 if not auth.is_test_user(t.user)]
         done = [t for t in runs if t.status == "done"]
@@ -286,6 +290,7 @@ def feed(lookups: bool = False, limit: int = 100, u=Depends(user), s=Depends(db)
                           "title": services.run_line(kind, t) if fin else f"{kind.upper()} {t.status}",
                           "evidence": [{"label": "TOOL-VERIFIED", "tool": kind, "run_id": t.id}] if fin else [],
                           "detail": services.run_view(t) if fin and kind != "verify" else None, "refs": [], "nets": [], "user": t.user,
+                          "layout": kind == "drc",
                           "at": t.finished_at or t.created_at, "runs": len(done)})
     if lookups:
         for a in s.scalars(select(AuditLog).where(AuditLog.tool.in_(LOOKUP_TOOLS), ~AuditLog.user.startswith(auth.TEST_PREFIX),
@@ -294,8 +299,16 @@ def feed(lookups: bool = False, limit: int = 100, u=Depends(user), s=Depends(db)
                           "evidence": [], "refs": [], "nets": [], "user": a.user, "at": a.at})
     items.sort(key=lambda i: i["at"] or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
     items = items[:limit]
-    rv = reviews_for(s, [i["target"] for i in items if i["target"]])
+    by_check = {}
+    for sc in scenario_rows(s):
+        for cid in sc["check_ids"]:
+            by_check.setdefault(cid, []).append({"id": sc["id"], "name": sc["name"], "verdict": sc["verdict"]})
     for i in items:
+        if i.get("check_id") in by_check:
+            i["sims"] = by_check[i["check_id"]][:5]
+    rv, role_of = reviews_for(s, [i["target"] for i in items if i["target"]]), auth.roles(s)
+    for i in items:
+        i["role"] = role_of.get(i["user"])
         i["reviews"] = [r for r in rv.get(i["target"], []) if not auth.is_test_user(r["user"])]
     return items
 
@@ -373,6 +386,58 @@ def sim_call(fn, *args):
         return fn(*args)
     except services.NotFound as e:
         raise HTTPException(422, str(e))
+
+
+def scenario_rows(s, check=None, block=None):
+    """Every scenario with its state, latest run verdict, model kinds and author (newest first)."""
+    from app.core.models import Scenario as Row
+    from app.sim import service as sim
+    checks_in_block = {c.id for c in s.scalars(select(Check).where(Check.block_key == block))} if block else None
+    out = []
+    for row in s.scalars(select(Row).order_by(Row.created_at.desc())):
+        if auth.is_test_user(row.created_by):
+            continue
+        cids = row.spec.get("check_ids") or []
+        if check and check.upper() not in cids:
+            continue
+        if checks_in_block is not None and not set(cids) & checks_in_block:
+            continue
+        r = sim.latest_run(s, row.id)
+        sm = (r.summary or {}) if r else {}
+        out.append({"id": row.id, "name": row.name, "check_ids": cids, "created_by": row.created_by, "created_at": row.created_at,
+                    "status": "run" if r and r.status == "done" else row.state, "run_status": r.status if r else None,
+                    "verdict": sm.get("verdict") if r and r.status == "done" else None, "run_id": r.id if r else None,
+                    "models": [{"id": m["id"], "kind": m["kind"], "validated": m.get("validated")} for m in sm.get("models", [])]
+                              or [{"id": v, "kind": "forced", "validated": None} for v in (row.spec.get("models") or {}).values()]})
+    return out
+
+
+@app.get("/api/scenarios")
+def scenarios(check: str | None = None, block: str | None = None, u=Depends(user), s=Depends(db)):
+    return scenario_rows(s, check, block)
+
+
+@app.get("/api/sim-templates")
+def sim_templates(u=Depends(user)):
+    from app.sim import templates
+    return templates.listing()
+
+
+class NewScenario(BaseModel):
+    template: str
+
+
+@app.post("/api/scenarios")
+def scenario_new(body: NewScenario, u=Depends(user), s=Depends(db)):
+    """A draft from a bench template; the user edits the bindings, then confirms and runs it."""
+    from app.ingest.model import build_model
+    from app.sim import service as sim
+    from app.sim import templates
+    try:
+        spec = templates.build_spec(build_model(os.path.join(DATA_DIR, "design", services.active_version(s).id)), body.template)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return sim_call(sim.create, s, spec, u).data
 
 
 @app.get("/api/scenarios/{sid}")

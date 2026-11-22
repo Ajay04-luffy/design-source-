@@ -12,6 +12,7 @@ TPS54560:
   dir: TPS54560
   subckt: TPS54560_TRANS
   ngbehavior: psa
+  pins: {BOOT: "1", COMP: "6", EN: "3", FB: "5", GND: "7", RT_CLK: "4", SW: "8", VIN: "2", ThermalPAD: "9"}
   validation:
     figure: reference voltage (FB regulation point, steady state)
     cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Voltage reference 0.792 0.8 0.808 V"}
@@ -586,5 +587,43 @@ TMC5160_GD:
       run
       let ion_ma = i(vgate) * 1000
       print ion_ma
+      .endc
+      .end
+
+PDS760:
+  kind: behavioral
+  label: "behavioral model (estimate)"
+  match: PDS760
+  subckt: PDS760_BEH
+  pins: {A: A, K: K}
+  # Schottky: N = 1, IS and RS through the two typical forward points at 25 C (3.5 A and 7 A); BV from V(BR)R.
+  # Validation is WEAK: the 7 A maximum sits next to the fitted typical point.
+  params:
+    vf1: {value: 0.48, i: 3.5, cite: {file: docs/datasheets/D11_PDS760-13_C96113.pdf, page: 2, match: exact, excerpt: "0.48 0.54 IF = 3.5A, TS = +25°C"}}
+    vf2: {value: 0.56, i: 7.0, cite: {file: docs/datasheets/D11_PDS760-13_C96113.pdf, page: 2, match: exact, excerpt: "0.56 0.62 IF = 7A, TS = +25°C"}}
+    bv: {value: 60, cite: {file: docs/datasheets/D11_PDS760-13_C96113.pdf, page: 2, match: exact, excerpt: "V(BR)R 60"}}
+  fit: schottky
+  template: |
+    .subckt PDS760_BEH A K
+    D1 A K {name}
+    .model {name} D(IS={is_} N=1 RS={rs} BV={bv} IBV=0.2m CJO=300p)
+    .ends
+  validation:
+    figure: "forward voltage at 7 A, 25 C (weak: next to the fitted typical point; max 0.62 V)"
+    cite: {file: docs/datasheets/D11_PDS760-13_C96113.pdf, page: 2, match: exact, excerpt: "0.56 0.62 IF = 7A, TS = +25°C"}
+    measure: vf
+    accept: [0.45, 0.62]
+    tolerance: "up to the 0.62 V maximum"
+    bench_notes: "7 A forward"
+    bench: |
+      * PDS760 forward voltage
+      .include {lib}
+      IF 0 A 7
+      XD A 0 PDS760_BEH
+      .op
+      .control
+      run
+      let vf = v(a)
+      print vf
       .endc
       .end
