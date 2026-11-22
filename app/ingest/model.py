@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from app.ingest import kicad
 
 OVERBAR = re.compile(r"~\{([^}]*)\}")
+SUBSCRIPT = re.compile(r"_\{([^}]*)\}")
 
 
 @dataclass
@@ -77,7 +78,8 @@ def parse_netlist_export(path, m):
             nodes.append((ref, pin))
             lib = lib_pins.get(comp_lib.get(ref), {})
             pname = lib[pin] if pin in lib else (kicad.kid(x, "pinfunction") or [None, ""])[1]
-            pname = "" if pname == "~" else OVERBAR.sub(r"/\1", pname)  # ~{CS} -> /CS (active-low, as in the checks)
+            # KiCad markup: ~{CS} -> /CS (active-low, as in the checks); V_{DD} -> VDD (subscript)
+            pname = "" if pname == "~" else SUBSCRIPT.sub(r"\1", OVERBAR.sub(r"/\1", pname))
             m.pins.append({"ref": ref, "pin": pin, "name": pname,
                            "type": (kicad.kid(x, "pintype") or [None, ""])[1], "net": name})
         m.nets[name] = {"cls": (kicad.kid(n, "class") or [None, None])[1], "nodes": nodes}

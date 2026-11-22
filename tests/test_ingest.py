@@ -131,7 +131,9 @@ def test_model_from_kicad_sources_matches_reference():
     from app.ingest.model import build_model
     m = build_model(SRC)
     assert len(m.parts) == 1179 and len(m.pins) == 3914 and sum(len(n["nodes"]) >= 2 for n in m.nets.values()) == 802
-    old = {(r, x["pin"]): (x["net"], x["name"], x["type"]) for r, p in REF["parts"].items() for x in p["pins"]}
+    from app.ingest.model import SUBSCRIPT
+    # the model normalises KiCad subscript markup (V_{DD} -> VDD); the reference JSON keeps it raw
+    old = {(r, x["pin"]): (x["net"], SUBSCRIPT.sub(r"\1", x["name"]), x["type"]) for r, p in REF["parts"].items() for x in p["pins"]}
     new = {(p["ref"], p["pin"]): (p["net"], p["name"], p["type"]) for p in m.pins}
     assert old == new
     worst = max(math.hypot(x["pad"]["x"] - m.pads[f"{r}.{x['pin']}"]["x"], x["pad"]["y"] - m.pads[f"{r}.{x['pin']}"]["y"])

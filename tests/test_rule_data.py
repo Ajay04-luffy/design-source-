@@ -1,0 +1,78 @@
+"""Every value in app/rules/data/*.yaml carries file + page|section + excerpt, and the excerpt must really be there.
+A missing excerpt fails. Datasheet match types must agree with INDEX.csv."""
+import csv
+import functools
+import glob
+import json
+import os
+import subprocess
+
+import pytest
+import yaml
+from pypdf import PdfReader
+
+from app.core.db import DESIGN_SOURCE
+from app.rules.data import HERE
+
+norm = lambda s: " ".join((s or "").split())
+
+
+def cites(node, where=""):
+    if isinstance(node, dict):
+        if "cite" in node:
+            for c in node["cite"] if isinstance(node["cite"], list) else [node["cite"]]:
+                yield where, c
+        for k, v in node.items():
+            if k != "cite":
+                yield from cites(v, f"{where}.{k}")
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            yield from cites(v, f"{where}[{i}]")
+
+
+ALL = [(os.path.basename(f), w, c) for f in sorted(glob.glob(os.path.join(HERE, "*.yaml")))
+       for w, c in cites(yaml.safe_load(open(f, encoding="utf-8")))]
+
+
+@functools.lru_cache(maxsize=None)
+def page_texts(path, page):
+    a = PdfReader(path).pages[page - 1].extract_text() or ""
+    b = subprocess.run(["pdftotext", "-f", str(page), "-l", str(page), "-layout", path, "-"], capture_output=True, text=True).stdout
+    return norm(a), norm(b)
+
+
+@functools.lru_cache(maxsize=None)
+def index_match():
+    out = {}
+    for r in csv.DictReader(open(os.path.join(DESIGN_SOURCE, "docs/datasheets/INDEX.csv"), encoding="utf-8")):
+        out[f"docs/datasheets/{r['file']}"] = "exact" if "exact" in r["check"] else "series" if "series" in r["check"] else None
+    return out
+
+
+def test_there_are_citations():
+    assert len(ALL) >= 25
+
+
+@pytest.mark.parametrize("yfile,where,c", ALL, ids=[f"{y}{w}" for y, w, _ in ALL])
+def test_excerpt_is_on_the_cited_page(yfile, where, c):
+    assert {"file", "excerpt"} <= set(c) and ("page" in c or "section" in c), c
+    path = os.path.join(DESIGN_SOURCE, c["file"])
+    assert os.path.isfile(path), c["file"]
+    ex = norm(c["excerpt"])
+    if c["file"].endswith(".pdf"):
+        assert any(ex in t for t in page_texts(path, c["page"])), f"excerpt not on {c['file']} p.{c['page']}: {ex!r}"
+        if c["file"].startswith("docs/datasheets/"):
+            assert c.get("match") == index_match()[c["file"]], f"match type disagrees with INDEX.csv for {c['file']}"
+    else:
+        text = open(path, encoding="utf-8").read()
+        if path.endswith(".json"):
+            node = json.loads(text)
+            for part in c["section"].split("."):
+                node = node[part]
+            text = json.dumps(node, ensure_ascii=False)
+        assert ex in norm(text.replace("\\n", " ")), f"excerpt not in {c['file']} {c.get('section')}: {ex!r}"
+
+
+def test_a_wrong_excerpt_would_fail():
+    a, b = page_texts(os.path.join(DESIGN_SOURCE, "hw/ref/cm5-datasheet.pdf"), 20)
+    assert "max 900 mA per pin" not in a and "max 900 mA per pin" not in b

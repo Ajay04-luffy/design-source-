@@ -70,7 +70,12 @@ class Context:
         return Evidence(label="TOOL-VERIFIED", tool="verify", run_id=self.run_id, excerpt=excerpt[:300])
 
 
+def register_methods():
+    from app.rules import calc, datasheet, graph  # noqa: F401  (importing registers their @method functions)
+
+
 def load_rules(only=None):
+    register_methods()
     rules = []
     for f in sorted(glob.glob(os.path.join(HERE, "defs", "*.yaml"))):
         with open(f, encoding="utf-8") as fh:
@@ -99,7 +104,7 @@ def guard(res):
 
 
 def run(ctx, rules=None):
-    from app.rules import calc, datasheet, graph  # noqa: F401  (register methods)
+    register_methods()
     rules = rules if rules is not None else load_rules()
     out = []
     for r in rules:

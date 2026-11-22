@@ -1,0 +1,55 @@
+# ERC / schematic rules (Phase 2). method -> app/rules/graph.py
+- id: single_pin_net
+  method: graph:single_pin_net
+  description: A connected pin alone on its net (no-connect pins excluded)
+  severity: high
+  pass: no such nets
+- id: floating_input
+  method: graph:floating_input
+  description: Input pins whose net has no driver, pull resistor or source
+  severity: high
+  pass: every connected input pin has a driver, passive pull or source on its net
+- id: decoupling
+  method: graph:decoupling
+  description: Each IC power pin has its own capacitor to GND close by (placement; values are a separate check)
+  severity: medium
+  params: {pass_mm: 6.0, fail_mm: 20.0}
+  pass: one-to-one matched capacitor within pass_mm
+- id: rail_source
+  method: graph:rail_source
+  description: Every power rail traces back through series parts to a regulator output or a cited supply entry point
+  severity: high
+  pass: a source is reachable
+- id: esd_on_connectors
+  method: graph:esd_on_connectors
+  description: Signal lines on external connectors have TVS/ESD protection
+  severity: medium
+  pass: a TVS/ESD part on every signal net of the connector
+- id: polarity
+  method: graph:polarity
+  description: Polarized capacitors and diodes between rails of known voltage face the right way
+  severity: high
+  pass: + / anode on the higher rail (series diodes), cathode on the higher rail (clamps)
+- id: pull_resistors
+  method: graph:pull_resistors
+  description: Open-collector outputs, reset/boot/enable inputs and I2C lines have a pull-up or pull-down (on board, or a cited internal one)
+  severity: high
+  pass: a pull resistor to a rail/GND, or a cited internal pull
+- id: power_pin_rail
+  method: graph:power_pin_rail
+  description: Each IC power pin's rail stays inside the part's recommended operating range (both cited)
+  severity: high
+  # 5 % headroom covers regulator tolerance on nominal (name-derived) rails; rail tolerance itself is checked by the
+  # regulator calculators. Cited rails (e.g. VMOT up to the brake level) use their cited maximum.
+  params: {min_margin: 0.05}
+  pass: rail max <= part max with at least min_margin headroom (and rail min >= part min)
+- id: voltage_domain
+  method: graph:voltage_domain
+  description: Signal nets joining ICs on different logic supplies are flagged for an input-level check
+  severity: medium
+  pass: same logic supply on every IC of the net
+- id: erc_attention
+  method: erc
+  description: The latest ERC run has no items needing attention (classified per item)
+  severity: medium
+  pass: no needs-attention items
