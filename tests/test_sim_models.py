@@ -25,10 +25,11 @@ def test_runner_reads_measurements_from_a_divider():
 def test_behavioral_fet_validates_on_a_point_it_was_not_fitted_to(ingested):
     from app.core.db import session
     from app.core.models import ToolRun
-    rid, = validate.validate("BSC070N10NS5", user="test-sim")
+    rids = validate.validate("BSC070N10NS5", user="test-sim")
     with session() as s:
-        sm = s.get(ToolRun, rid).summary
-        assert sm["ok"] and 7.6 * 0.75 <= sm["measured"] <= 10.2 and sm["cite"]["page"] == 4
+        sm = {s.get(ToolRun, r).summary["figure_id"]: s.get(ToolRun, r).summary for r in rids}
+        assert sm["rds_6v"]["ok"] and 7.6 * 0.75 <= sm["rds_6v"]["measured"] <= 10.2 and sm["rds_6v"]["cite"]["page"] == 4
+        assert sm["gate_charge"]["ok"] and sm["gate_charge"]["measured"] == pytest.approx(30, rel=0.1)  # cited Qg 30 nC
         assert models.describe(s, "BSC070N10NS5")["validated"]
 
 
@@ -37,9 +38,9 @@ def test_a_wrong_parameter_fails_validation_and_a_changed_model_is_unvalidated(i
     from app.core.models import ToolRun
     bad = copy.deepcopy(models.model_map()["BSC070N10NS5"])
     bad["params"]["rds10"]["value"] = 20e-3  # three times the datasheet value
-    rid, = validate.validate("BSC070N10NS5", user="test-sim", spec_override=bad)
+    rids = validate.validate("BSC070N10NS5", user="test-sim", spec_override=bad)
     with session() as s:
-        assert s.get(ToolRun, rid).summary["ok"] is False
+        assert {s.get(ToolRun, r).summary["figure_id"]: s.get(ToolRun, r).summary["ok"] for r in rids}["rds_6v"] is False
         assert models.validation(s, "BSC070N10NS5") is None  # the latest run of this model failed: not validated
     validate.validate("BSC070N10NS5", user="test-sim")  # restore a passing validation for the real parameters
 

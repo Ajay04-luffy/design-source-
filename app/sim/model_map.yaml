@@ -109,18 +109,23 @@ BSC070N10NS5:
   kind: behavioral
   match: BSC070N10NS5
   subckt: BSC070N10NS5
-  # VDMOS fitted from three cited points: Vth, gfs at 40 A (-> Kp = gfs^2 / 2 Id) and Rds(on) at 10 V (-> Rd);
-  # validated against a point it was NOT fitted to: Rds(on) at Vgs = 6 V.
+  # VDMOS fitted from cited points: Vth, gfs at 40 A (-> Kp = gfs^2 / 2 Id), Rds(on) at 10 V (-> Rd), Ciss/Crss, and
+  # Cgd at low VDS fitted to the cited Qgd. Validated on two figures it was NOT fitted to: Rds(on) at Vgs = 6 V and Qg.
   params:
     vth: {value: 3.0, cite: {file: docs/datasheets/Q4_BSC070N10NS5_C534364.pdf, page: 4, match: exact, excerpt: "Gate threshold voltage VGS(th) 2.2 3.0 3.8"}}
     gfs: {value: 77, id: 40, cite: {file: docs/datasheets/Q4_BSC070N10NS5_C534364.pdf, page: 4, match: exact, excerpt: "Transconductance gfs 38 77"}}
     rds10: {value: 6.0e-3, vgs: 10, cite: {file: docs/datasheets/Q4_BSC070N10NS5_C534364.pdf, page: 4, match: exact, excerpt: "6.0 7.0 VGS=10V,ID=40A"}}
+    ciss: {value: 2.1e-9, cite: {file: docs/datasheets/Q4_BSC070N10NS5_C534364.pdf, page: 4, match: exact, excerpt: "Input capacitance1) Ciss - 2100 2700 pF"}}
+    crss: {value: 16.0e-12, cite: {file: docs/datasheets/Q4_BSC070N10NS5_C534364.pdf, page: 4, match: exact, excerpt: "Reverse transfer capacitance 1) Crss - 16 28 pF"}}
+    # Cgd at low VDS fitted so the gate charge from VDS 49 V to 1 V equals the cited Qgd (6 nC at VDD 50 V, ID 40 A)
+    cgdmax: {value: 0.7e-9, cite: {file: docs/datasheets/Q4_BSC070N10NS5_C534364.pdf, page: 4, match: exact, excerpt: "Gate to drain charge 1) Qgd - 6 10 nC VDD=50V,ID=40A,VGS=0to10V"}}
   template: |
     .subckt BSC070N10NS5 D G S
     M1 D G S {name}
-    .model {name} VDMOS(Vto={vth} Kp={kp} Rd={rd})
+    .model {name} VDMOS(Vto={vth} Kp={kp} Rd={rd} Cgs={cgs} Cgdmax={cgdmax} Cgdmin={crss})
     .ends
-  validation:
+  validations:
+  - id: rds_6v
     figure: Rds(on) at Vgs = 6 V, Id = 20 A (not used in the fit)
     cite: {file: docs/datasheets/Q4_BSC070N10NS5_C534364.pdf, page: 4, match: exact, excerpt: "7.6 10.2 VGS=6V,ID=20A"}
     measure: rds_mohm
@@ -138,6 +143,29 @@ BSC070N10NS5:
       run
       let rds_mohm = v(d) / 20 * 1000
       print rds_mohm
+      .endc
+      .end
+  - id: gate_charge
+    figure: "total gate charge 0-10 V at VDD 50 V, ID 40 A (not used in the fit)"
+    cite: {file: docs/datasheets/Q4_BSC070N10NS5_C534364.pdf, page: 4, match: exact, excerpt: "Gate charge total 1) Qg - 30 38 nC VDD=50V,ID=40A,VGS=0to10V"}
+    measure: qg_nc
+    accept: [24, 38]
+    tolerance: "typical 30 nC -20 % up to the 38 nC maximum"
+    bench_notes: "1 mA into the gate from 1 us, 50 V through 1.25 ohm (40 A on), 100 Mohm gate-source"
+    bench: |
+      * BSC070N10NS5 gate charge
+      .include {lib}
+      IG 0 G PULSE(0 1m 1u 1n 1n 1 2)
+      RGS G 0 100meg
+      VD VDD 0 50
+      RL VDD D 1.25
+      XQ D G 0 BSC070N10NS5
+      .tran 2n 60u
+      .control
+      run
+      meas tran t10 WHEN v(g)=10 RISE=1
+      let qg_nc = (t10 - 1u) * 1m * 1e9
+      print qg_nc
       .endc
       .end
 
@@ -519,5 +547,44 @@ TPS54560_AVG:
       run
       let dcgain = abs(v(comp)[0])
       print dcgain
+      .endc
+      .end
+
+TMC5160_GD:
+  kind: behavioral
+  label: "behavioral gate driver (estimate)"
+  subckt: TMC5160_GD
+  # One TMC5160 gate output (low side): turn-on current limited to ISLPON for the DRVSTRENGTH setting (a firmware
+  # register; set per run through PARAMS: ISL=...), turn-off through RONL. The driver supply is the VG pin.
+  params:
+    isl2: {value: 0.4, cite: {file: docs/datasheets/U14_TMC5160A-TA-T_C516354.pdf, page: 121, match: exact, excerpt: "ISLPON2 DRVSTRENGTH=2 400 mA"}}
+    ronl: {value: 1.8, cite: {file: docs/datasheets/U14_TMC5160A-TA-T_C516354.pdf, page: 121, match: exact, excerpt: "RDSON lowside off driver RONL Gate off 1.8 3"}}
+    ronh: {value: 2.2, cite: {file: docs/datasheets/U14_TMC5160A-TA-T_C516354.pdf, page: 121, match: exact, excerpt: "RDSON highside off driver RONH Gate off 2.2 3.5"}}
+    isl0: {value: 0.2, cite: {file: docs/datasheets/U14_TMC5160A-TA-T_C516354.pdf, page: 121, match: exact, excerpt: "ISLPON0 DRVSTRENGTH=0 200 mA"}}
+    isl3: {value: 0.6, cite: {file: docs/datasheets/U14_TMC5160A-TA-T_C516354.pdf, page: 121, match: exact, excerpt: "ISLPON3 DRVSTRENGTH=3 600 mA"}}
+  template: |
+    .subckt TMC5160_GD G VG GND IN PARAMS: ISL={isl2} RON={ronl}
+    BG VG G I = V(IN,GND) > 0.5 ? min(ISL, max(V(VG,G), 0) / RON) : -max(V(G,GND), 0) / RON
+    RIN IN GND 1meg
+    .ends
+  validation:
+    figure: "low-side gate drive current at DRVSTRENGTH = 2, MOSFET turning on at 2 V VGS (weak: the fitted figure)"
+    cite: {file: docs/datasheets/U14_TMC5160A-TA-T_C516354.pdf, page: 121, match: exact, excerpt: "ISLPON2 DRVSTRENGTH=2 400 mA"}
+    measure: ion_ma
+    accept: [380, 420]
+    tolerance: "400 mA +-5 %"
+    bench_notes: "VG 12 V, gate held at 2 V by a voltage source"
+    bench: |
+      * TMC5160 gate driver: turn-on current at 2 V
+      .include {lib}
+      VVG VG 0 12
+      VIN IN 0 1
+      VGATE G 0 2
+      XD G VG 0 IN TMC5160_GD
+      .op
+      .control
+      run
+      let ion_ma = i(vgate) * 1000
+      print ion_ma
       .endc
       .end
