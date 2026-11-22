@@ -66,6 +66,12 @@ def test_excerpt_is_on_the_cited_page(yfile, where, c):
             assert c.get("match") == index_match()[c["file"]], f"match type disagrees with INDEX.csv for {c['file']}"
     else:
         text = open(path, encoding="utf-8").read()
+        if path.endswith(".xml"):
+            import re
+            name = c["section"].split(" ", 1)[1]
+            m = re.search(rf'<Pin Name="{re.escape(name)}"[^>]*>.*?</Pin>', text, re.S)
+            assert m, f"no <Pin Name={name!r}> in {c['file']}"
+            text = m.group()
         if path.endswith(".json"):
             node = json.loads(text)
             for part in c["section"].split("."):

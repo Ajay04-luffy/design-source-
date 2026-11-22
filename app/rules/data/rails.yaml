@@ -1,0 +1,34 @@
+# Rail voltages and supply entry points. Rails named like +3V3/+5V/+12V/+24V get their voltage from the net name
+# (the designer's statement, read from the KiCad model). The rails below need a cited source.
+# Every entry carries file + page (PDF) or section (JSON/Markdown) + an excerpt that a test finds in that file.
+rails:
+  - {net: "^(VIN_RAW|VIN_F|VIN_P|VIN_S)$", min: 18.7, max: 30.2,
+     cite: {file: docs/schematic-reference/schematic-reference.json, section: power_tree,
+            excerpt: "VIN terminal (24 V) -> 15 A fuse -> ideal diode -> hot-swap (on 20.2 V, off 18.7 V / 30.2 V, 20 A) -> +24V"}}
+  - {net: "^(\\+24V|\\+24V_HTR|\\+24V_CAN|\\+24V_CAN_SW|\\+24V_IO)$", min: 18.7, max: 30.2,
+     cite: {file: docs/schematic-reference/schematic-reference.json, section: power_tree,
+            excerpt: "VIN terminal (24 V) -> 15 A fuse -> ideal diode -> hot-swap (on 20.2 V, off 18.7 V / 30.2 V, 20 A) -> +24V"}}
+  # VMOT max = the brake clamp level: during regeneration the hot-swap is off and the clamp limits VMOT
+  - {net: "^(VMOT|VMOT_RAW|VMOT_F|VMOT_P|VMOT_S)$", min: 17.8, max: 53.6,
+     cite: {file: docs/schematic-reference/schematic-reference.json, section: power_tree,
+            excerpt: "brake clamp: dumps into 10 ohm above 53.6 V, self-powered"}}
+  - {net: "^M\\d+_VG$", min: 12.0, max: 12.0,
+     cite: {file: docs/schematic-reference/schematic-reference.json, section: power_tree,
+            excerpt: "TPS54560 -> +12V_GATE: gate and analog supply of the 10 drivers (1 ohm each)"}}
+  - {net: "^CM5_3V3$", min: 3.135, max: 3.465,
+     cite: {file: hw/ref/cm5-datasheet.pdf, page: 20, excerpt: "CM5_3.3V (Output) 3.3 V ± 5%"}}
+  - {net: "^VDDA$", min: 3.3, max: 3.3,
+     cite: {file: docs/schematic-reference/schematic-reference.json, section: power_tree, excerpt: "ferrite -> VDDA (ADC, thermistors)"}}
+  - {net: "^(\\+5V_CM5)$", min: 4.75, max: 5.25,
+     cite: {file: hw/ref/cm5-datasheet.pdf, page: 20, excerpt: "4.75 V to 5.25 V main power input"}}
+
+# Points where power enters the board or a module hands power to it (a rail traced back to one of these is sourced).
+sources:
+  - {pin: J1.1, net: VIN_RAW,
+     cite: {file: docs/schematic-reference/schematic-reference.json, section: power_tree, excerpt: "VIN terminal (24 V)"}}
+  - {pin: J2.1, net: VMOT_RAW,
+     cite: {file: docs/schematic-reference/schematic-reference.json, section: power_tree, excerpt: "VMOT terminal (24-48 V)"}}
+  - {pin_net: VBUS_C, ref: J54,
+     cite: {file: docs/schematic-reference/schematic-reference.json, section: power_tree, excerpt: "diode OR with USB-C VBUS"}}
+  - {pin: J57.84, net: CM5_3V3, cite: {file: hw/ref/cm5-datasheet.pdf, page: 20, excerpt: "CM5_3.3V (Output)"}}
+  - {pin: J57.86, net: CM5_3V3, cite: {file: hw/ref/cm5-datasheet.pdf, page: 20, excerpt: "CM5_3.3V (Output)"}}

@@ -71,7 +71,7 @@ class Context:
 
 
 def register_methods():
-    from app.rules import calc, datasheet, graph  # noqa: F401  (importing registers their @method functions)
+    from app.rules import calc, datasheet, digital, graph, pcb  # noqa: F401  (importing registers their @method functions)
 
 
 def load_rules(only=None):

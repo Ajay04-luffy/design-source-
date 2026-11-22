@@ -1,0 +1,14 @@
+# Internal pull resistors inside parts, counted by the pull_resistors rule. Each must be cited (file, page, excerpt);
+# tests/test_rule_data.py checks that every excerpt appears on that page.
+internal:
+  - {pin: J57.80, value: 1.8k, direction: up, to: CM5_3V3,
+     cite: {file: hw/ref/cm5-datasheet.pdf, page: 20, excerpt: "typically used for camera and display; internal 1.8 kΩ pull-up to CM5_3.3V"}}
+  - {pin: J57.82, value: 1.8k, direction: up, to: CM5_3V3,
+     cite: {file: hw/ref/cm5-datasheet.pdf, page: 20, excerpt: "typically used for camera and display; internal 1.8 kΩ pull-up to CM5_3.3V"}}
+  - {pin: J58.199, value: 1.8k, direction: up, to: CM5 internal,
+     cite: {file: hw/ref/cm5-datasheet.pdf, page: 23, excerpt: "Bidirectional HDMI0 SDA; internally pulled up with a 1.8 kΩ"}}
+  - {pin: J58.200, value: 1.8k, direction: up, to: CM5 internal,
+     cite: {file: hw/ref/cm5-datasheet.pdf, page: 23, excerpt: "Bidirectional HDMI0 SCL; internally pulled up with a 1.8 kΩ"}}
+  - {pin: U11.31, value: RPU, direction: up, to: VDD,
+     cite: {file: docs/datasheets/U11_STM32H743IIT6_C89597.pdf, page: 145, match: series,
+            excerpt: "It is connected to a permanent pull-up resistor, RPU"}}

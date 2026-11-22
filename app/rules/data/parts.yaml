@@ -1,0 +1,59 @@
+# Recommended operating supply ranges per part (matched by value prefix) and power-pin name.
+# Pins of a listed part that are not listed here are NEEDS-REVIEW. Every entry is cited; excerpts are verbatim
+# (whitespace-normalised) from that page of the datasheet text and checked by tests/test_rule_data.py.
+parts:
+  - match: TPS54560
+    pins: {VIN: {min: 4.5, max: 60}}
+    cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 4, match: exact, excerpt: "VIN Supply input voltage 4.5 60 V"}
+  - match: TPS62933
+    pins: {VIN: {min: 3.8, max: 30}}
+    cite: {file: docs/datasheets/U10_TPS62933DRLR_C3200405.pdf, page: 5, match: exact, excerpt: "输入电压 VIN 3.8 30 V"}
+  - match: STM32H743
+    pins: {VDD: {min: 1.62, max: 3.6}, VDDA: {min: 1.62, max: 3.6}}
+    cite: {file: docs/datasheets/U11_STM32H743IIT6_C89597.pdf, page: 1, match: series, excerpt: "1.62 to 3.6 V application supply and I/Os"}
+  - match: TMC5160
+    pins: {VS: {min: 10, max: 55}}
+    cite: {file: docs/datasheets/U14_TMC5160A-TA-T_C516354.pdf, page: 120, match: exact, excerpt: "Supply voltage for motor and bridge VVS 10 55 V"}
+  - match: TMC5160
+    pins: {VCC_IO: {min: 3.0, max: 5.25}}
+    cite: {file: docs/datasheets/U14_TMC5160A-TA-T_C516354.pdf, page: 120, match: exact, excerpt: "I/O supply voltage on VCC_IO VVIO 3.00 5.25 V"}
+  - match: UCC27524
+    pins: {VDD: {min: 4.5, max: 18}}
+    cite: {file: docs/datasheets/U27_UCC27524DR_C465729.pdf, page: 6, match: exact, excerpt: "Supply voltage, VDD 4.5 12 18 V"}
+  - match: TCAN1044
+    pins: {VCC: {min: 4.5, max: 5.5}}
+    cite: {file: docs/datasheets/U35_TCAN1044VDRQ1_C1852061.pdf, page: 4, match: exact, excerpt: "VCC Supply voltage 4.5 5 5.5 V"}
+  - match: 24C32
+    pins: {VCC: {min: 1.7, max: 5.5}}
+    cite: {file: docs/datasheets/U12_AT24C32M_TR_C2688466.pdf, page: 4, match: exact, excerpt: "VCC = 1.7V to 5.5V"}
+  - match: USB2514
+    pins: {VDD33: {min: 3.0, max: 3.6}, VDDA33: {min: 3.0, max: 3.6}}
+    cite: {file: docs/datasheets/U40_USB2514B-AEZC-TR_C16251.pdf, page: 49, match: series, excerpt: "3.3 V supply voltage VDD33 VDDA33 3.0 3.6 V"}
+  - match: FSUSB42
+    pins: {VCC: {min: 3.0, max: 4.4}}
+    cite: {file: docs/datasheets/U38_FSUSB42MUX_C11355.pdf, page: 3, match: series, excerpt: "VCC Supply Voltage 3.0 4.4 V"}
+  - match: LM74700
+    pins: {ANODE: {min: 3.2, max: 65}}
+    cite: {file: docs/datasheets/U1_LM74700QDBVRQ1_C2941042.pdf, page: 1, match: exact, excerpt: "3.2V 至 65V 输入范围"}
+  - match: LM74502
+    pins: {VS: {min: 3.2, max: 65}}
+    cite: {file: docs/datasheets/U26_LM74502DDFR_C3236215.pdf, page: 1, match: exact, excerpt: "3.2V 至 65V 输入范围"}
+  - match: 74LVC1G08
+    pins: {VCC: {min: 1.65, max: 5.5}}
+    cite: {file: docs/datasheets/U24_SN74LVC1G08DBVR_C7666.pdf, page: 5, match: exact, excerpt: "Operating 1.65 5.5 VCC Supply voltage"}
+  - match: 74LVC32
+    pins: {VCC: {min: 1.65, max: 3.6}}
+    cite: {file: docs/datasheets/U29_74LVC32APW_118_C6087.pdf, page: 4, match: series, excerpt: "1.65 - 3.6 VVCC supply voltage"}
+  - match: 74AHCT1G125
+    pins: {VCC: {min: 4.5, max: 5.5}}
+    cite: {file: docs/datasheets/U34_SN74AHCT1G125DBVR_C7484.pdf, page: 2, match: exact, excerpt: "VCC Supply voltage 4.5 5.5 V"}
+  - match: LM393
+    pins: {"V+": {min: 2.0, max: 36}}
+    cite: {file: docs/datasheets/U6_LM393DR2G_C7955.pdf, page: 1, match: exact, excerpt: "Wide Single−Supply Range: 2.0 Vdc to 36 Vdc"}
+  - match: TMC5160
+    pins: {VSA: {min: 10, max: 13}}
+    cite: {file: docs/datasheets/U14_TMC5160A-TA-T_C516354.pdf, page: 120, match: exact,
+           excerpt: "Supply voltage for VSA and 12OUT (internal gate voltage regulator bridged) V12VOUT, VVSA 10 13 V"}
+  - match: 74LVC1G04
+    pins: {VCC: {min: 1.65, max: 5.5}}
+    cite: {file: docs/datasheets/U25_SN74LVC1G04DBVR_C7827.pdf, page: 5, match: exact, excerpt: "Operating 1.65 5.5 VCC Supply voltage"}

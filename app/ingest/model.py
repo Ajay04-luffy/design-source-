@@ -25,6 +25,7 @@ class Model:
     pads: dict = field(default_factory=dict)        # "ref.pad" -> {x, y, net}
     tracks: list = field(default_factory=list)      # {net, layer, width, x1, y1, x2, y2}
     vias: list = field(default_factory=list)        # {net, x, y, size, drill}
+    zones: list = field(default_factory=list)       # {net, layer, polygons: [[(x, y), ...]]} (filled copper)
     has_stackup: bool = False
 
     def pins_on(self, net):
@@ -105,15 +106,30 @@ def parse_board(path, m):
         m.footprints[ref] = {"value": kicad.prop(fp, "Value"), "footprint": fp[1], "x": fx, "y": fy, "rot": frot,
                              "side": "bottom" if (kicad.kid(fp, "layer") or [None, ""])[1] == "B.Cu" else "top"}
         for pad in kicad.kids(fp, "pad"):
-            px, py, _ = xy(pad)
+            px, py, pang = xy(pad)
             dx, dy = rotate(px, py, frot)
             n = kicad.kid(pad, "net")
-            m.pads[f"{ref}.{pad[1]}"] = {"x": round(fx + dx, 4), "y": round(fy + dy, 4), "net": n[-1] if n else None}
+            size = kicad.kid(pad, "size")
+            layers = (kicad.kid(pad, "layers") or ["layers"])[1:]
+            m.pads[f"{ref}.{pad[1]}"] = {"x": round(fx + dx, 4), "y": round(fy + dy, 4), "net": n[-1] if n else None,
+                                         "w": float(size[1]) if size else 0.0, "h": float(size[2]) if size else 0.0,
+                                         "angle": pang,  # KiCad stores the pad's absolute orientation
+                                         "kind": pad[2], "shape": pad[3] if len(pad) > 3 else "",
+                                         "layers": layers, "footprint": fp[1]}
     for s in kicad.kids(pcb, "segment"):
         st, en = kicad.kid(s, "start"), kicad.kid(s, "end")
         m.tracks.append({"net": (kicad.kid(s, "net") or [None, None])[-1], "layer": kicad.kid(s, "layer")[1],
                          "width": float(kicad.kid(s, "width")[1]), "x1": float(st[1]), "y1": float(st[2]),
                          "x2": float(en[1]), "y2": float(en[2])})
+    for z in kicad.kids(pcb, "zone"):
+        net = (kicad.kid(z, "net") or [None, None])[-1]
+        if not net or kicad.kid(z, "keepout"):
+            continue
+        fills = kicad.kids(z, "filled_polygon")
+        for fp in fills:
+            layer = kicad.kid(fp, "layer")[1]
+            pts = [(float(p[1]), float(p[2])) for p in kicad.kids(kicad.kid(fp, "pts"), "xy")]
+            m.zones.append({"net": net, "layer": layer, "polygon": pts})
     for v in kicad.kids(pcb, "via"):
         x, y, _ = xy(v)
         m.vias.append({"net": (kicad.kid(v, "net") or [None, None])[-1], "x": x, "y": y,

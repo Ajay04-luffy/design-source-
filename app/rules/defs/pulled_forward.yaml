@@ -1,0 +1,23 @@
+# Minimal rules pulled forward so the Phase 2 mutation tests can be caught (owner decision, 22 Nov 2026).
+# Phases 4 (digital) and 5 (PCB) extend them. None of the 111 checks asks these questions directly (CM5-05
+# is a reviewer decision about module pull-ups), so they map to no check: their FAILs become findings.
+- id: uart_crossing
+  method: digital:uart_crossing
+  description: Each MCU UART TX meets an RX at the other end (MCU role cited from CubeMX; far end from the designer's net name)
+  severity: high
+  pass: TX -> RX across the series resistors to the module
+- id: i2c_address
+  method: digital:i2c_address
+  description: No two devices on one I2C bus share an address (address formats and straps cited)
+  severity: high
+  pass: all known devices have distinct addresses
+- id: i2c_pullup
+  method: digital:i2c_pullup
+  description: I2C pull-up rise time against the bus-mode limit (cited pin capacitances; trace capacitance and limit are estimates)
+  severity: medium
+  pass: rise time below the limit with at least 30 % margin (estimate rule)
+- id: track_current
+  method: pcb:track_current
+  description: Copper width on every layer against the design's current rules (inner layers derated by copper weight)
+  severity: high
+  pass: every segment meets its requirement with at least 30 % margin; narrow segments in pours or on inner layers need review

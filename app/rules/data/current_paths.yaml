@@ -1,0 +1,27 @@
+# Current-path terminals for track_current, ported from the designer's method in
+# scripts/hw/v2/tools/hc_check.py (TERM, SEL, SMALL, FINE). Required widths come from schematic-reference.json
+# current_rules (the same table as hc_check.py's NEED). Not datasheet values: design data, credited to the script.
+source: scripts/hw/v2/tools/hc_check.py
+term_footprints: [TO-263, SO-8FL, TDSON, R_2512, PowerDI, FXL, SRN8040, D_SMC, D_SMA, FuseHolder, Fuse_Littelfuse, Fuse_2920,
+                  KF128, Micro-Fit, PowerPAD, SOT-583, JST_XH, SOT-23, DF40, USB_A, HDMI, PinHeader]
+term_exclude: [SOT-23-, TSOT, SOT-583]   # small-signal packages are not power-path terminals
+selected:      # per net: the terminal pads, "ref.pad" regex (overrides term_footprints)
+  "+12V": '^(L1\.2|F7\.1)$'
+  "+12V_FAN": '^(F7\.2|J2[0-6]\.2)$'
+  "+5V": '^(L2\.2|F8\.1|F10\.1|F11\.1|F13\.1|F14\.1|D17\.2)$'
+  "+5V_CM5": '^(L3\.2|J57\.(77|79|81|83|85|87))$'
+  "BRK_M": '^(R4[0-3]\.[12])$'
+  "BRK_R": '^(R4[23]\.2|Q8\.5)$'
+  "FAN1_N": '^(Q9\d\.3|J2\d\.1)$'
+  "FAN2_N": '^(Q9\d\.3|J2\d\.1)$'
+  "FAN3_N": '^(Q9\d\.3|J2\d\.1)$'
+  "FAN4_N": '^(Q9\d\.3|J2\d\.1)$'
+  "FAN5_N": '^(Q9\d\.3|J2\d\.1)$'
+  "FAN6_N": '^(Q9\d\.3|J2\d\.1)$'
+  "USBA1_VBUS": '^(F13\.2|J55\.1)$'
+  "USBA2_VBUS": '^(F14\.2|J56\.1)$'
+  "VBUS_C": '^(J54\.(A4|A9|B4|B9)|D18\.2)$'
+  "+5V_IO": '^(F8\.2|J\d+\.\d+|JP1\.\d+)$'
+  "CM5_3V3": '^(J57\.(78|84|86)|F16\.1|F17\.1)$'
+small_nets: '^(USBA\d_VBUS|VBUS_C|\+5V_IO|CM5_3V3)$'   # <= 1.1 A: every inner track counts, single vias join layers
+fine_terminal_mm: {J57: 2.0}                           # CM5_3V3 only: 0.4 mm-pitch socket pins, agreed 2 mm terminal zone

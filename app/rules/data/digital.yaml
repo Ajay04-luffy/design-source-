@@ -1,0 +1,37 @@
+# Digital interface data, cited. Excerpts are checked by tests/test_rule_data.py
+# (for the CubeMX XML the excerpt must be inside that pin's <Pin> block).
+uart_mcu_pins:   # MCU pin -> USART role (CubeMX: the pin can carry this signal)
+  - {pin: PD8, role: TX, signal: USART3_TX,
+     cite: {file: hw/ref/STM32H743IITx.xml, section: "Pin PD8", excerpt: "<Signal Name=\"USART3_TX\"/>"}}
+  - {pin: PD9, role: RX, signal: USART3_RX,
+     cite: {file: hw/ref/STM32H743IITx.xml, section: "Pin PD9", excerpt: "<Signal Name=\"USART3_RX\"/>"}}
+  - {pin: PA9, role: TX, signal: USART1_TX,
+     cite: {file: hw/ref/STM32H743IITx.xml, section: "Pin PA9", excerpt: "<Signal Name=\"USART1_TX\"/>"}}
+  - {pin: PA10, role: RX, signal: USART1_RX,
+     cite: {file: hw/ref/STM32H743IITx.xml, section: "Pin PA10", excerpt: "<Signal Name=\"USART1_RX\"/>"}}
+  - {pin: PB6, role: TX, signal: UART5_TX,
+     cite: {file: hw/ref/STM32H743IITx.xml, section: "Pin PB6", excerpt: "<Signal Name=\"UART5_TX\"/>"}}
+  - {pin: PB5, role: RX, signal: UART5_RX,
+     cite: {file: hw/ref/STM32H743IITx.xml, section: "Pin PB5", excerpt: "<Signal Name=\"UART5_RX\"/>"}}
+
+i2c_devices:   # 7-bit address = base | straps (strap pin number -> address bit)
+  - match: 24C32
+    base: 0x50
+    straps: {"1": 0, "2": 1, "3": 2}
+    cite: {file: docs/datasheets/U12_AT24C32M_TR_C2688466.pdf, page: 10, match: exact,
+           excerpt: "consists of a mandatory one-zero sequence for the first four most-significant bits"}
+    straps_cite: {file: docs/datasheets/U12_AT24C32M_TR_C2688466.pdf, page: 3, match: exact,
+                  excerpt: "The E2, E1, and E0 pins are device address inputs"}
+
+pin_capacitance_pf:   # per I2C pin, cited
+  - {match: STM32H743, pf: 5,
+     cite: {file: docs/datasheets/U11_STM32H743IIT6_C89597.pdf, page: 138, match: series, excerpt: "CIO I/O pin capacitance - - 5 - pF"}}
+  - {match: 24C32, pf: 8,
+     cite: {file: docs/datasheets/U12_AT24C32M_TR_C2688466.pdf, page: 4, match: exact, excerpt: "CI/O Input / Output Capacitance (SDA) 8 pF"}}
+
+# Not in the repo, therefore named estimates/assumptions in every result that uses them:
+i2c_assumptions:
+  rise_time_ns: {fast: 300, standard: 1000}   # I2C spec (NXP UM10204) is not in the repo
+  mode: fast                                  # bus speed is set in firmware; the stricter mode is assumed
+  trace_pf_per_mm: 0.1
+  unknown_pin_pf: 10                          # connector / device without cited capacitance
