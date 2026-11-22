@@ -1,0 +1,25 @@
+# Pinout against the part's own datasheet (app/rules/datasheet.py). `checks`: pure pinout checks this rule decides.
+# `related`: checks that also ask something else; they stay HUMAN-REVIEW with this result attached as evidence.
+- id: datasheet_pins
+  method: datasheet_pins
+  description: Netlist pin numbers and names against the pin-function table of the part's own datasheet (package must match)
+  severity: high
+  pass: every (number, name) pair starts a row of the pinout table on a page naming the footprint's package; exact-part sheet
+  params:
+    parts:
+      - {refs: [U1, U3], checks: [PWR-01]}
+      - {refs: [U2, U4], checks: [PWR-04]}
+      - {refs: [U14, U15, U16, U17, U18, U19, U20, U21, U22, U23], checks: [DRV-01]}
+      - {value: BSC070N10NS5, checks: [DRV-08]}
+      - {value: AO3400A, checks: [FAN-04]}
+      - {value: BAT54S, checks: [INP-04]}
+      - {refs: [U35], checks: [CAN-01]}
+      - {refs: [U32, U33], checks: [TMP-05]}
+      - {refs: [U6], related: [PWR-20]}
+      - {refs: [U34], related: [MSC-03]}
+      - {refs: [U38, U39], related: [USB-01]}
+      - {refs: [U27, U28], related: [SAF-04]}
+      - {refs: [U43, U44, U45], related: [CM5-07, CM5-08]}
+      - {refs: [Q3, Q6], related: [PWR-07]}
+      - {refs: [U11], related: [MCU-01]}
+      - {refs: [J57, J58], related: [CM5-01]}

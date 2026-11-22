@@ -3,8 +3,8 @@
 # A test asserts every check id from schematic-reference.json appears exactly once.
 - id: PWR-01
   type: Compare with datasheet
-  method: human
-  rules: []
+  method: rules
+  rules: [datasheet_pins]
 - id: PWR-02
   type: Compare with datasheet
   method: human
@@ -15,8 +15,8 @@
   rules: []
 - id: PWR-04
   type: Compare with datasheet
-  method: human
-  rules: []
+  method: rules
+  rules: [datasheet_pins]
 - id: PWR-05
   type: Re-calculate
   method: rules
@@ -179,8 +179,8 @@
   rules: []
 - id: DRV-01
   type: Compare with datasheet
-  method: human
-  rules: []
+  method: rules
+  rules: [datasheet_pins]
 - id: DRV-02
   type: Compare with datasheet
   method: human
@@ -207,8 +207,8 @@
   rules: []
 - id: DRV-08
   type: Compare with datasheet
-  method: human
-  rules: []
+  method: rules
+  rules: [datasheet_pins]
 - id: DRV-09
   type: Reviewer to decide
   method: human
@@ -279,8 +279,8 @@
   rules: []
 - id: FAN-04
   type: Compare with datasheet
-  method: human
-  rules: []
+  method: rules
+  rules: [datasheet_pins]
 - id: INP-01
   type: Re-calculate
   method: human
@@ -295,8 +295,8 @@
   rules: []
 - id: INP-04
   type: Compare with datasheet
-  method: human
-  rules: []
+  method: rules
+  rules: [datasheet_pins]
 - id: INP-05
   type: Compare with datasheet
   method: human
@@ -319,8 +319,8 @@
   rules: []
 - id: TMP-05
   type: Compare with datasheet
-  method: human
-  rules: []
+  method: rules
+  rules: [datasheet_pins]
 - id: TMP-06
   type: Reviewer to decide
   method: human
@@ -351,8 +351,8 @@
   rules: []
 - id: CAN-01
   type: Compare with datasheet
-  method: human
-  rules: []
+  method: rules
+  rules: [datasheet_pins]
 - id: CAN-02
   type: Compare with datasheet
   method: human
