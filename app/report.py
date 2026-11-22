@@ -60,6 +60,40 @@ def model_inputs(vid):
     return [{"path": os.path.relpath(f, root), "md5": hashlib.md5(open(f, "rb").read()).hexdigest()} for f in files if os.path.exists(f)]
 
 
+def simulations(s, check_ids, out_dir):
+    """Latest judged simulation of each name touching these checks, with models, validation runs and a waveform plot."""
+    import json as _json
+    runs = s.scalars(select(ToolRun).where(ToolRun.kind == "sim", ToolRun.status == "done").order_by(ToolRun.finished_at.desc())).all()
+    seen, out = set(), []
+    for r in runs:
+        sm = r.summary or {}
+        name = sm.get("name")
+        if not name or name in seen or not sm.get("criteria") or (r.user or "").startswith("test-") or not set(sm.get("check_ids", [])) & set(check_ids):
+            continue
+        seen.add(name)
+        plot = None
+        vec = os.path.join(DATA_DIR, sm["vectors"], "vectors.json") if sm.get("vectors") else None
+        if vec and os.path.exists(vec):
+            import matplotlib
+            matplotlib.use("Agg")
+            import matplotlib.pyplot as plt
+            with open(vec) as f:
+                v = _json.load(f)
+            fig, ax = plt.subplots(figsize=(7, 2.6), dpi=120)
+            for label, ys in v["series"].items():
+                ax.plot(v["x"], ys, label=label, linewidth=1)
+            ax.legend(fontsize=7)
+            ax.tick_params(labelsize=7)
+            fig.tight_layout()
+            plot = f"sim_{len(out)}.png"
+            fig.savefig(os.path.join(out_dir, plot))
+            plt.close(fig)
+        out.append({"run": r.id, "name": name, "checks": sm.get("check_ids", []), "plot": plot,
+                    "criteria": [{"status": c["status"], "message": c["message"], "estimates": c.get("estimates", [])} for c in sm["criteria"]],
+                    "models": sm.get("models", []), "how": sm.get("how")})
+    return out
+
+
 def gather(s, kind, scope):
     v = active_version(s)
     ver = s.get(ToolRun, scope) if kind == "verify" and scope else latest_run(s, "verify")
@@ -124,7 +158,8 @@ def create(s, kind, scope=None, user="system"):
     rid = f"rep-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:4]}"
     out = os.path.join(DATA_DIR, "reports", rid)
     os.makedirs(out, exist_ok=True)
-    ctx.update(id=rid, created_by=user, created_at=datetime.now(timezone.utc), snapshot=snapshot(ctx["version"].id, out, ctx["points"]))
+    ctx.update(id=rid, created_by=user, created_at=datetime.now(timezone.utc), snapshot=snapshot(ctx["version"].id, out, ctx["points"]),
+               simulations=simulations(s, [c["id"] for c in ctx["checks"]], out))
     html = ENV.get_template("report.html").render(**ctx)
     with open(os.path.join(out, "report.html"), "w", encoding="utf-8") as f:
         f.write(html)

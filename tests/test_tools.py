@@ -68,8 +68,9 @@ ALL_CALLS = [("design_overview", {}), ("get_block", {"key": "drv"}), ("get_compo
              ("get_net", {"name": "GND"}), ("trace_path", {"from": "U11", "to": "U12"}),
              ("search_docs", {"query": "TPS62933 input voltage"}), ("list_checks", {}), ("get_check", {"check_id": "CM5-09"}),
              ("list_findings", {}), ("get_run", {"run": "erc"}), ("run_check", {"check_id": "MCU-07"})]
-WRITE_TOOLS = {"run_check", "run_erc", "run_drc", "create_report", "record_finding"}  # not read-only: start runs or add records
-OTHER_TOOLS = {"run_erc", "run_drc", "create_report", "record_finding", "get_report"}  # tested on their own below
+WRITE_TOOLS = {"run_check", "run_erc", "run_drc", "create_report", "record_finding", "create_scenario", "run_scenario"}
+OTHER_TOOLS = {"run_erc", "run_drc", "create_report", "record_finding", "get_report",
+               "list_models", "get_scenario", "get_sim_result", "create_scenario", "run_scenario"}  # tested on their own below
 
 
 @pytest.mark.parametrize("name,args", ALL_CALLS)
@@ -357,3 +358,25 @@ def test_list_findings_filters_and_pages(tools_db):
     assert p2["total"] == 18 and p2["page"] == 2 and p2["findings"] == []
     ko17 = call("list_findings", {"check_id": "PWR-05"}).data["findings"]
     assert [f["id"] for f in ko17] == ["KO-17"] and ko17[0]["verdict"] == "NEEDS-REVIEW"
+
+
+
+def test_simulation_tools_draft_confirm_and_hash(tools_db, db):
+    from app.core.models import Job
+    spec = {"name": "U7 feedback divider at 12 V", "refs": ["R49", "R50"], "bindings": {"+12V": "V 12", "B12_FB": "open"},
+            "analysis": "op", "measurements": [{"name": "vfb", "fn": "final", "probe": {"v": "B12_FB"}}]}
+    env = call("create_scenario", {"spec": spec})
+    sid, h = env.data["id"], env.data["spec_hash"]
+    assert env.data["state"] == "draft" and env.view_url.endswith(f"/sim/{sid}")
+    assert call("get_scenario", {"scenario_id": sid}).data["spec_hash"] == h
+    with pytest.raises(LookupError, match="changed"):
+        call("run_scenario", {"scenario_id": sid, "spec_hash": "0000000000000000"})
+    q = call("run_scenario", {"scenario_id": sid, "spec_hash": h})
+    assert q.data["job"] and "queued" in q.summary
+    db.execute(delete(Job).where(Job.id == q.data["job"]))
+    db.commit()
+    assert call("get_sim_result", {"scenario_id": sid}).summary.endswith("not run yet")
+    with pytest.raises(LookupError, match="invalid scenario spec"):
+        call("create_scenario", {"spec": {"name": "x"}})
+    models_env = call("list_models")
+    assert {m["id"] for m in models_env.data["models"]} >= {"TPS2493_BEH", "BSC070N10NS5"}

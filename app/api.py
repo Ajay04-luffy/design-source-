@@ -1,4 +1,5 @@
 """REST API for the web UI. Everything except /health and /api/login needs a logged-in session."""
+import json
 import os
 import re
 from contextlib import asynccontextmanager
@@ -355,6 +356,98 @@ def report_pdf(rid: str, u=Depends(user)):
     if not p:
         raise HTTPException(404, "no such report")
     return FileResponse(p, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{os.path.basename(rid)}.pdf"'})
+
+
+# ---------------------------------------------------------------- simulations and design targets
+
+class SpecBody(BaseModel):
+    spec: dict
+
+
+class HashBody(BaseModel):
+    spec_hash: str
+
+
+def sim_call(fn, *args):
+    try:
+        return fn(*args)
+    except services.NotFound as e:
+        raise HTTPException(422, str(e))
+
+
+@app.get("/api/scenarios/{sid}")
+def scenario(sid: int, u=Depends(user), s=Depends(db)):
+    """The scenario (for the simulation screen) with its latest run: measurements, criteria, models and waveforms."""
+    from app.core.models import Scenario as Row
+    from app.sim import service as sim
+    row = s.get(Row, sid)
+    if row is None:
+        raise HTTPException(404, "no such scenario")
+    r = sim.latest_run(s, sid)
+    run = None
+    if r is not None:
+        run = {"id": r.id, "status": r.status, "summary": r.summary, "at": r.finished_at or r.created_at}
+        vec = os.path.join(DATA_DIR, (r.summary or {}).get("vectors") or "-", "vectors.json")
+        if os.path.exists(vec):
+            with open(vec) as f:
+                run["waveforms"] = json.load(f)
+    return {"id": row.id, "name": row.name, "state": row.state, "spec_hash": row.spec_hash, "spec": row.spec,
+            "created_by": row.created_by, "confirmed_by": row.confirmed_by, "run": run}
+
+
+@app.put("/api/scenarios/{sid}")
+def scenario_edit(sid: int, body: SpecBody, u=Depends(user), s=Depends(db)):
+    from app.sim import service as sim
+    return sim_call(sim.update, s, sid, body.spec, u).data
+
+
+@app.post("/api/scenarios/{sid}/run")
+def scenario_run(sid: int, body: HashBody, u=Depends(user), s=Depends(db)):
+    """Confirm (the shown hash must be current) and queue."""
+    from app.sim import service as sim
+    return sim_call(sim.run, s, sid, body.spec_hash, u).data
+
+
+@app.get("/api/sims")
+def sims(limit: int = 50, u=Depends(user), s=Depends(db)):
+    rows = s.scalars(select(ToolRun).where(ToolRun.kind.in_(["sim", "xcheck"])).order_by(ToolRun.created_at.desc()).limit(min(limit, 200)))
+    return [{"id": r.id, "kind": r.kind, "status": r.status, "name": (r.summary or {}).get("name") or (r.summary or {}).get("status"),
+             "verdict": (r.summary or {}).get("verdict"), "scenario": r.args[0] if r.kind == "sim" and r.args and isinstance(r.args[0], int) else None,
+             "user": r.user, "at": r.finished_at or r.created_at} for r in rows if not auth.is_test_user(r.user)]
+
+
+TARGET_APPROVERS = {x.strip() for x in os.environ.get("TARGET_APPROVERS", "harsha").split(",") if x.strip()}
+
+
+@app.get("/api/targets")
+def design_targets(u=Depends(user), s=Depends(db)):
+    """Design targets with their reasons and the reviewer's latest decision (records are append-only)."""
+    from app.sim import targets
+    out = []
+    for tid, t in targets.load().items():
+        d = targets.decision(s, tid)
+        hist = s.scalars(select(ReviewAction).where(ReviewAction.target == f"design_target:{tid}").order_by(ReviewAction.at)).all()
+        out.append({**t, "decision": d and {"action": d.action, "user": d.user, "at": d.at},
+                    "history": [{"action": h.action, "user": h.user, "comment": h.comment, "at": h.at} for h in hist]})
+    return {"targets": out, "can_approve": u in TARGET_APPROVERS, "approvers": sorted(TARGET_APPROVERS)}
+
+
+class TargetDecision(BaseModel):
+    action: str
+    comment: str | None = None
+
+
+@app.post("/api/targets/{tid}")
+def design_target_decision(tid: str, body: TargetDecision, u=Depends(user), s=Depends(db)):
+    from app.sim import targets
+    if tid not in targets.load():
+        raise HTTPException(404, "no such design target")
+    if u not in TARGET_APPROVERS:
+        raise HTTPException(403, f"only {', '.join(sorted(TARGET_APPROVERS))} may approve design targets")
+    if body.action not in ("accept", "reject", "comment"):
+        raise HTTPException(422, "action must be accept, reject or comment")
+    s.add(ReviewAction(target=f"design_target:{tid}", user=u, action=body.action, comment=(body.comment or "").strip()[:2000] or None))
+    return {"ok": True}
 
 
 @app.get("/api/runs/{rid}/plot/{name}")

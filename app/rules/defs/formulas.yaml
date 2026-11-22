@@ -1,0 +1,128 @@
+# Worst-case Re-calculate formulas (calc:formula). Inputs: {ref} netlist value with its printed or default tolerance,
+# {cite, min, typ, max} datasheet values, or {value, estimate} named estimates. A limit needs a cite or an approved target;
+# entries without a limit are computed for the reviewer and stay NEEDS-REVIEW.
+- id: formulas
+  method: calc:formula
+  description: Worst-case re-calculations of the power-path values in the check texts, against cited limits or design targets
+  severity: medium
+  pass: worst case inside a cited limit or an approved design target
+  params:
+    entries:
+      - id: pwr07_plim
+        check: PWR-07
+        refs: [U2, U4, R7, R8, R1]
+        what: "TPS2493 FET power limit PLIM = VREF x R8 / (R7 + R8) / (2 x Rsense)"
+        unit: W
+        expr: "vref * r8 / (r7 + r8) / (k * rs)"
+        inputs:
+          vref: {cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "Reference voltage 0 ≤ IVREF ≤ 1 mA 3.9 4 4.1"}, min: 3.9, typ: 4.0, max: 4.1}
+          k: {cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VPROG = 2.4 V; VOUT = 0 V; VVCC = 48 V 17 25 33"}, min: 1.515, typ: 2.0, max: 2.941}  # k = 2.4 V / (V x 48 V) for 33 / 25 / 17 mV
+          r7: {ref: R7}
+          r8: {ref: R8}
+          rs: {ref: R1}
+        check_text: "88 W"
+        no_limit: "the FET's safe operating area (IPB033N10N5LF datasheet p.6, Diagram 3) is read by a person"
+      - id: pwr08_timer
+        check: PWR-08
+        refs: [U2, C8]
+        what: "TPS2493 fault time = CT x VTIMER / ITIMER"
+        unit: ms
+        scale: 1000
+        expr: "ct * vt / it"
+        inputs:
+          ct: {ref: C8}
+          vt: {cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "TIMER upper threshold 3.9 40 4.1"}, min: 3.9, typ: 4.0, max: 4.1}
+          it: {cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VTIMER = 0 V; TJ = 25°C 22 27 32"}, min: 22.0e-6, typ: 27.0e-6, max: 32.0e-6}
+        check_text: "about 1.5 ms"
+        no_limit: "the fault time is judged against the FET's SOA by a person (KO-18)"
+      - id: pwr10_on
+        check: PWR-10
+        refs: [U2, R4, R5, R6]
+        what: "VIN turn-on (UVEN rising) = 1.35 V x (R4 + R5 + R6) / (R5 + R6) + diode drop"
+        unit: V
+        expr: "vth * (r4 + r5 + r6) / (r5 + r6) + vd"
+        inputs:
+          vth: {cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "UVEN rising 1.31 1.35 1.39 V"}, min: 1.31, typ: 1.35, max: 1.39}
+          r4: {ref: R4}
+          r5: {ref: R5}
+          r6: {ref: R6}
+          vd: {value: 0.5, min: 0.3, max: 0.7, estimate: "1N4148W drop at the divider's current (PWR-10 uses 0.5 V)"}
+        check_text: "20.2 V"
+        limit: {max: 21.6, source: target, target: vin_window_24v}
+      - id: pwr10_ov
+        check: PWR-10
+        refs: [U2, R4, R5, R6]
+        what: "VIN over-voltage turn-off (OV rising) = 1.35 V x (R4 + R5 + R6) / R6 + diode drop"
+        unit: V
+        expr: "vth * (r4 + r5 + r6) / r6 + vd"
+        inputs:
+          vth: {cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 4, match: exact, excerpt: "OV rising 1.31 1.35 1.39 V"}, min: 1.31, typ: 1.35, max: 1.39}
+          r4: {ref: R4}
+          r5: {ref: R5}
+          r6: {ref: R6}
+          vd: {value: 0.5, min: 0.3, max: 0.7, estimate: "1N4148W drop at the divider's current (PWR-10 uses 0.5 V)"}
+        check_text: "30.2 V"
+        limit: {min: 26.4, source: target, target: vin_window_24v}
+      - id: pwr11_on
+        check: PWR-11
+        refs: [U4, R20, R21, R22]
+        what: "VMOT turn-on (UVEN rising) = 1.35 V x (R20 + R21 + R22) / (R21 + R22) + diode drop"
+        unit: V
+        expr: "vth * (r20 + r21 + r22) / (r21 + r22) + vd"
+        inputs:
+          vth: {cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "UVEN rising 1.31 1.35 1.39 V"}, min: 1.31, typ: 1.35, max: 1.39}
+          r20: {ref: R20}
+          r21: {ref: R21}
+          r22: {ref: R22}
+          vd: {value: 0.5, min: 0.3, max: 0.7, estimate: "1N4148W drop at the divider's current"}
+        check_text: "19.2 V"
+        limit: {max: 21.6, source: target, target: vmot_window}
+      - id: pwr11_ov
+        check: PWR-11
+        refs: [U4, R20, R21, R22]
+        what: "VMOT over-voltage turn-off (OV rising) = 1.35 V x (R20 + R21 + R22) / R22 + diode drop"
+        unit: V
+        expr: "vth * (r20 + r21 + r22) / r22 + vd"
+        inputs:
+          vth: {cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 4, match: exact, excerpt: "OV rising 1.31 1.35 1.39 V"}, min: 1.31, typ: 1.35, max: 1.39}
+          r20: {ref: R20}
+          r21: {ref: R21}
+          r22: {ref: R22}
+          vd: {value: 0.5, min: 0.3, max: 0.7, estimate: "1N4148W drop at the divider's current"}
+        check_text: "52.5 V"
+        limit: {min: 50.0, max: 55.0, source: target, target: vmot_window}
+      - id: pwr14_vin_sense
+        check: PWR-14
+        refs: [R12, R13, U11]
+        what: "VIN_SENSE at the highest +24V the hot-swap passes (OV trip worst case 31.1 V)"
+        unit: V
+        expr: "vin * r13 / (r12 + r13)"
+        inputs:
+          vin: {value: 31.1, estimate: "the PWR-10 OV trip worst case (1.39 V, 1 % resistors, 0.7 V diode)"}
+          r12: {ref: R12}
+          r13: {ref: R13}
+        check_text: "33 V gives 3.0 V"
+        limit: {max: 3.212, source: {file: docs/datasheets/U11_STM32H743IIT6_C89597.pdf, page: 169, match: series, excerpt: "Conversion voltage range - 0 - VREF+"}}
+      - id: pwr14_vmot_sense
+        check: PWR-14
+        refs: [R30, R31, U11]
+        what: "VMOT_SENSE at the brake clamp's worst-case trip (54.7 V, PWR-16 simulation)"
+        unit: V
+        expr: "vin * r31 / (r30 + r31)"
+        inputs:
+          vin: {value: 54.7, estimate: "the PWR-16 Monte Carlo worst-case brake trip"}
+          r30: {ref: R30}
+          r31: {ref: R31}
+        check_text: "55 V gives 2.67 V"
+        limit: {max: 3.212, source: {file: docs/datasheets/U11_STM32H743IIT6_C89597.pdf, page: 169, match: series, excerpt: "Conversion voltage range - 0 - VREF+"}}
+      - id: cm510_current
+        check: CM5-10
+        refs: [U9, L3, J57]
+        what: "U9 output current capability = minimum switch current limit - half the inductor ripple"
+        unit: A
+        expr: "ilim - ripple / 2"
+        inputs:
+          ilim: {cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "All VIN and temperatures, Open Loop (1) 6.3 7.5 8.8"}, min: 6.3, typ: 7.5, max: 8.8}
+          ripple: {value: 1.5, min: 1.0, max: 2.0, estimate: "inductor ripple about 30 % of 5 A (PWR-22's figure, not yet simulated)"}
+        check_text: "limit at least 6.3 A"
+        limit: {min: 5.0, source: {file: hw/ref/cm5-datasheet.pdf, page: 6, match: exact, excerpt: "Single 5 V power input with USB power delivery support for up to 5 A at 5 V"}}

@@ -168,3 +168,40 @@ def test_run_jobs_dedupe(client):
     second = client.post("/api/runs/erc").json()
     assert first["queued"] and not second["queued"]
     assert client.post("/api/runs/spice").status_code == 404
+
+
+def test_design_targets_only_the_reviewer_approves(client, monkeypatch):
+    from app import api
+    from app.core.db import session
+    login(client)
+    t = client.get("/api/targets").json()
+    assert {x["id"] for x in t["targets"]} >= {"buck_phase_margin", "vmot_window"} and t["can_approve"] is False
+    assert client.post("/api/targets/buck_phase_margin", json={"action": "accept"}).status_code == 403
+    monkeypatch.setattr(api, "TARGET_APPROVERS", {"prof"})
+    assert client.post("/api/targets/nope", json={"action": "accept"}).status_code == 404
+    assert client.post("/api/targets/buck_phase_margin", json={"action": "accept", "comment": "ok"}).status_code == 200
+    t = {x["id"]: x for x in client.get("/api/targets").json()["targets"]}
+    assert t["buck_phase_margin"]["decision"]["user"] == "prof" and t["buck_phase_margin"]["history"][-1]["comment"] == "ok"
+    with session() as s:
+        s.execute(delete(ReviewAction).where(ReviewAction.target.like("design_target:%")))
+
+
+def test_scenario_screen_api_edit_makes_a_new_draft(client):
+    from app.core.db import session
+    from app.core.models import Job
+    from app.sim import service
+    login(client)
+    spec = {"name": "U7 feedback divider at 12 V", "refs": ["R49", "R50"], "bindings": {"+12V": "V 12", "B12_FB": "open"},
+            "analysis": "op", "measurements": [{"name": "vfb", "fn": "final", "probe": {"v": "B12_FB"}}]}
+    with session() as s:
+        sid = service.create(s, spec, "prof").data["id"]
+    v = client.get(f"/api/scenarios/{sid}").json()
+    assert v["state"] == "draft" and v["run"] is None
+    spec["bindings"]["+12V"] = "V 11"
+    edited = client.put(f"/api/scenarios/{sid}", json={"spec": spec}).json()
+    assert edited["spec_hash"] != v["spec_hash"]
+    assert client.post(f"/api/scenarios/{sid}/run", json={"spec_hash": v["spec_hash"]}).status_code == 422  # stale hash
+    job = client.post(f"/api/scenarios/{sid}/run", json={"spec_hash": edited["spec_hash"]}).json()["job"]
+    with session() as s:
+        s.execute(delete(Job).where(Job.id == job))
+    assert client.get("/api/scenarios/999999").status_code == 404

@@ -77,7 +77,7 @@ class Context:
 
 
 def register_methods():
-    from app.rules import calc, datasheet, digital, graph, pcb  # noqa: F401  (importing registers their @method functions)
+    from app.rules import calc, datasheet, digital, graph, pcb, sim_results  # noqa: F401  (importing registers their @method functions)
 
 
 def load_rules(only=None):
@@ -122,6 +122,9 @@ def guard(res):
         if why:
             res.status = "NEEDS-REVIEW"
             res.message += "".join(f" ({w})" for w in why)
+    if res.status == "FAIL" and res.detail.get("uncited_requirement"):  # a limit nobody has established can't fail a design
+        res.status = "NEEDS-REVIEW"
+        res.message += f" (would fail; requirement not established: {'; '.join(res.detail['uncited_requirement'])[:200]})"
     if res.fix and not res.fix.startswith("AI reasoning:"):
         res.fix = "AI reasoning: " + res.fix
     return res

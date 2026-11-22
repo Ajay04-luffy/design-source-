@@ -32,6 +32,20 @@ async page => {
   out.ko16 = await page.locator('[aria-live="polite"]').first().innerText();
   await page.waitForTimeout(1500);
   await page.screenshot({ path: '/tmp/pcbr-ui-ko16.png' });
+  await page.goto('http://127.0.0.1:8080/targets');
+  await page.waitForSelector('text=Design targets');
+  out.targetsPending = await page.locator('li', { hasText: 'pending approval' }).count();
+  const sims = await (await page.request.get('http://127.0.0.1:8080/api/sims')).json();
+  const withScenario = sims.find((s) => s.scenario && s.status === 'done');
+  if (withScenario) {
+    await page.goto(`http://127.0.0.1:8080/sim/${withScenario.scenario}`);
+    await page.waitForSelector('.main-svg', { timeout: 60000 });
+    out.simPlot = await page.locator('.main-svg').count();
+    out.simModels = await page.locator('h2', { hasText: 'Models used' }).count();
+    await page.screenshot({ path: '/tmp/pcbr-ui-sim.png' });
+  }
+  await page.goto('http://127.0.0.1:8080/');
+  await page.waitForSelector('#search');
   await page.fill('#search', 'U10');
   await page.waitForSelector('text=TPS62933');
   out.search = await page.getByRole('button', { name: /U10/ }).first().innerText();

@@ -34,7 +34,9 @@ Rules for your answers:
 - If the design data can't answer, say so. Don't guess part values, pin numbers or net names.
 - Give the user the view_url so they can see the parts highlighted in the review app.
 - The review app (not this chat) is the record of truth for verdicts and findings.
-- record_finding only stores the user's own decision (accept, reject, comment) when they ask you to: never on your own."""
+- record_finding only stores the user's own decision (accept, reject, comment) when they ask you to: never on your own.
+- Simulations: write the scenario spec from the user's words, show it (circuit, stimuli, limits and where each limit comes
+  from), and call run_scenario only after they agree. Say which models are Vendor or Behavioral and whether validated."""
 
 current_user = contextvars.ContextVar("current_user", default="local")
 mcp = MCPServer(name="pcb-review", title="PCB Review Assistant", instructions=INSTRUCTIONS, version="phase2")
@@ -200,6 +202,54 @@ def record_finding(s, user, target: Annotated[str, Field(description="finding:KO
     """Store the user's own review decision, attributed to them and append-only. It never changes a tool verdict
     or a finding's status. Only when the user asks for it."""
     return services.record_finding(s, target, verdict, note=note, user=user)
+
+
+@mcp.tool(annotations=RO)
+@audited
+def list_models(s, user) -> Envelope:
+    """SPICE models: vendor or behavioral, which part each stands for, and whether it reproduced its cited datasheet figure."""
+    from app.sim import service as sim
+    return sim.list_models(s)
+
+
+@mcp.tool(annotations=RO)
+@audited
+def get_scenario(s, user, scenario_id: Annotated[int, Field(description="scenario id from create_scenario")]) -> Envelope:
+    """A simulation scenario spec: circuit, bindings, analysis, measurements, limits with their sources, state and hash."""
+    from app.sim import service as sim
+    return sim.get(s, scenario_id)
+
+
+@mcp.tool(annotations=RO)
+@audited
+def get_sim_result(s, user, scenario_id: Annotated[int, Field(description="scenario id")]) -> Envelope:
+    """The latest run of a scenario: measurements (worst case across variants), each limit's verdict with its source,
+    the models used (vendor/behavioral, validated or not) and the estimates."""
+    from app.sim import service as sim
+    return sim.result(s, scenario_id)
+
+
+@mcp.tool(annotations=RUN)
+@audited
+def create_scenario(s, user, spec: Annotated[dict, Field(description=(
+        "Scenario spec: name; refs (parts from the design) or template; bindings {boundary net: 'V 24' | 'V PWL(...)' | "
+        "'R 6' | 'I 2' | 'C 10u' | 'open'}; analysis ('op' | 'tran 1u 2m' | 'ac dec 100 10 1meg' | 'dc {src:NET} 0 5 0.01'); "
+        "probes [{v: NET} | {i: NET} | {expr, name}]; measurements [{name, fn, probe, args}]; criteria [{measurement, min, max, "
+        "source: {kind: cite, cite: {file, page, match, excerpt}} | {kind: target, target} | {kind: uncited, why}}]; "
+        "variation {sweep_net, sweep_values, monte_carlo, seed}; check_ids; models {ref: model id}"))]) -> Envelope:
+    """Save a simulation scenario as a draft (nothing runs). Turn the user's plain-English request into this spec,
+    show it to them, and run it only after they agree."""
+    from app.sim import service as sim
+    return sim.create(s, spec, user)
+
+
+@mcp.tool(annotations=RUN)
+@audited
+def run_scenario(s, user, scenario_id: Annotated[int, Field(description="scenario id")],
+                 spec_hash: Annotated[str, Field(description="the spec_hash of the version the user agreed to")]) -> Envelope:
+    """Confirm and queue a scenario the user has seen (the hash must match the current spec). Returns at once."""
+    from app.sim import service as sim
+    return sim.run(s, scenario_id, spec_hash, user)
 
 
 # ---------------------------------------------------------------- HTTP wrapper

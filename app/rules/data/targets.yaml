@@ -12,3 +12,11 @@
   limit: {min: 50, unit: V}
   applies_to: "VMOT level at which the brake clamp releases (falling)"
   reason: "The brake must not stay engaged at the 50 V maximum supply setting the design notes give (PWR-12); no datasheet states this."
+- id: vin_window_24v
+  limit: {on_max: 21.6, ov_min: 26.4, unit: V}
+  applies_to: "VIN hot-swap window (U2): turn-on and over-voltage trip"
+  reason: "A 24 V supply with a ±10 % tolerance must always be accepted: turn-on at or below 21.6 V, over-voltage trip at or above 26.4 V."
+- id: vmot_window
+  limit: {on_max: 21.6, ov_min: 50.0, ov_max: 55.0, unit: V}
+  applies_to: "VMOT hot-swap window (U4): turn-on and over-voltage trip"
+  reason: "VMOT supplies of 24-48 V (50 V setting) must be accepted, and the trip must stay at or below the TMC5160's 55 V VS limit."

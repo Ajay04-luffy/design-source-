@@ -66,7 +66,8 @@ def test_i2c_pullup_100k_fails_2k2_passes(board):
     m2 = copy.deepcopy(board)
     m2.parts["R73"]["value"] = "100k"
     r = {x.nets[0]: x for x in run(m2, "i2c_pullup")}["I2C_SDA"]
-    assert r.status == "FAIL" and r.detail["rise_ns"] > 1000
+    # 2.7 us is far over any I2C mode, but the limit itself is uncited until UM10204 is in docs/ (owner rule): not a FAIL
+    assert r.status == "NEEDS-REVIEW" and r.detail["rise_ns"] > 1000 and "would fail" in r.message
 
 
 def pcb_model(width, layer="F.Cu", zone=False, pad_mm=(6.5, 3.0)):

@@ -106,3 +106,25 @@ def result(s, sid):
                     evidence=ev, view_url=view_url().rstrip("/") + f"/sim/{sid}",
                     explain_to_user=explain(ev, extra=["Name each model as Vendor or Behavioral and say whether it is validated; "
                                                        "behavioral models and default tolerances are estimates."]))
+
+
+def get(s, sid):
+    row = s.get(Row, sid)
+    if row is None:
+        raise NotFound(f"no scenario {sid}")
+    return envelope(row, f"scenario {sid} '{row.name}': {row.state} (hash {row.spec_hash})")
+
+
+def list_models(s):
+    """Every model with its kind, label, sha and validation runs (or why it is unavailable)."""
+    from app.sim import models
+    rows = []
+    for mid, spec in models.model_map().items():
+        d = models.describe(s, mid)
+        rows.append({**d, "for": spec.get("match"), **({"not_for_checks": spec["not_for_checks"][:160]} if spec.get("not_for_checks") else {})})
+    ok = sum(r["validated"] for r in rows)
+    from app.core.evidence import explain, view_url
+    return Envelope(verdict="INFO", summary=f"{len(rows)} SPICE models, {ok} validated against a cited datasheet figure",
+                    data={"models": rows}, view_url=view_url(),
+                    explain_to_user=explain([], extra=["Name each model as Vendor or Behavioral; a model that is not validated "
+                                                       "cannot support a PASS. Behavioral models are estimates."]))

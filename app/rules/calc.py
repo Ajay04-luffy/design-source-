@@ -180,3 +180,101 @@ def boot0_level(ctx, rule):
                              data.citation(p["vih_cite"]), data.citation(p["vdd_cite"])],
                    detail={"v_worst": round(worst, 3), "vih": round(vih, 3),
                            "conditions": conditions.evaluate(m, "U11", p["vih_cite"].get("conditions"))})]
+
+
+SAFE = {"min": min, "max": max, "abs": abs}
+
+
+def formula_inputs(ctx, e, est, ev):
+    """name -> (low, nominal, high) from netlist values (printed or default tolerance), cited ranges or named estimates."""
+    from app.sim.netlist import tolerance
+    m, vals = ctx.model, {}
+    for name, src in e["inputs"].items():
+        if "ref" in src:
+            ref = src["ref"]
+            v = parse_value(m.parts[ref]["value"])
+            letter = "R" if ref.startswith("R") else "C" if ref.startswith("C") else "L"
+            t, note = tolerance(letter, m.parts[ref]["value"])
+            if note:
+                est.append(note.replace("ESTIMATE: ", f"ESTIMATE: {ref}: "))
+            vals[name] = (v * (1 - t), v, v * (1 + t))
+            ev.append(ctx.tool(f"netlist: {ref} {m.parts[ref]['value']}"))
+        elif "cite" in src:
+            vals[name] = (src["min"], src.get("typ", (src["min"] + src["max"]) / 2), src["max"])
+            c = data.citation(src["cite"])
+            if c not in ev:
+                ev.append(c)
+        else:
+            lo, nom, hi = src.get("min", src["value"]), src["value"], src.get("max", src["value"])
+            vals[name] = (lo, nom, hi)
+            est.append(f"ESTIMATE: {name} = {nom:g} ({src['estimate']})")
+    return vals
+
+
+@method("calc:formula")
+def formula(ctx, rule):
+    """Declarative worst-case calculators (defs/formulas.yaml): the expression is evaluated at every corner of its input
+    ranges; the result is judged against a cited limit, an approved design target, or nothing (then NEEDS-REVIEW with the
+    computed range). The number in the check text is information only."""
+    import itertools
+    from app.sim import targets
+    out = []
+    for e in rule.params["entries"]:
+        est, ev = [], []
+        vals = formula_inputs(ctx, e, est, ev)
+        names = list(vals)
+        f = lambda env: eval(e["expr"], {"__builtins__": {}, **SAFE}, env)  # expressions are committed data, not user input
+        corners = [f(dict(zip(names, c))) for c in itertools.product(*[(lo, hi) for lo, _, hi in vals.values()])]
+        lo, hi, nom = min(corners), max(corners), f({k: v[1] for k, v in vals.items()})
+        k = e.get("scale", 1.0)
+        unit = e.get("unit", "")
+        txt = f"{e['what']}: {nom * k:.4g} {unit} nominal, worst case {lo * k:.4g}–{hi * k:.4g} {unit}"
+        if e.get("check_text"):
+            txt += f"; check text says {e['check_text']} (information only)"
+        detail = {"subject": e["id"], "nominal": nom * k, "min": lo * k, "max": hi * k}
+        lim = e.get("limit")
+        if not lim:
+            detail["uncited_requirement"] = [e.get("no_limit", "no requirement: the computed value is for the reviewer")]
+            status, margin = "PASS", None
+        else:
+            src = lim["source"]
+            if src == "target":
+                ok_t, why = targets.status(lim["target"])
+                if not ok_t:
+                    detail["uncited_requirement"] = [why]
+            else:
+                ev.append(data.citation(src))
+            mins = [(lo * k - lim["min"]) / abs(lim["min"])] if "min" in lim else []
+            maxs = [(lim["max"] - hi * k) / abs(lim["max"])] if "max" in lim else []
+            margin = min(mins + maxs)
+            status = "PASS" if margin >= 0 else "FAIL"
+            txt += " vs " + " and ".join(x for x in (f"≥ {lim['min']:g}" if "min" in lim else "", f"≤ {lim['max']:g}" if "max" in lim else "") if x) + f" {unit}; margin {margin:.1%}"
+        out.append(Result(rule.id, status, txt, check_ids=[e["check"]], refs=e.get("refs", []), evidence=ev, estimates=est,
+                          margin=None if margin is None else round(margin, 4), detail=detail,
+                          fix=None if status != "FAIL" else e.get("fix")))
+    return out
+
+
+def rail_range(m, rail):
+    """(min, max, citations, estimates) of a regulated rail from its regulator's worst case (defs/calc.yaml regulators),
+    or None when no listed regulator makes it."""
+    import os
+
+    import yaml
+    with open(os.path.join(os.path.dirname(__file__), "defs", "calc.yaml"), encoding="utf-8") as f:
+        regs = next(d for d in yaml.safe_load(f) if d["id"] == "regulator_vout")["params"]["regulators"]
+    for reg, cfg in regs.items():
+        if reg not in m.parts or output_rail(m, reg) != rail:
+            continue
+        fb = next((p["net"] for p in m.pins_of(reg) if p["name"] == "FB"), None)
+        top, bot = resistors_between(m, fb or "", rail), resistors_between(m, fb or "", GND)
+        if len(top) != 1 or len(bot) != 1:
+            return None
+        est = []
+        rt, rb = parse_value(m.parts[top[0]]["value"]), parse_value(m.parts[bot[0]]["value"])
+        tt, tb = r_tol(m, top[0], est), r_tol(m, bot[0], est)
+        lo = cfg["vref_min"] * (1 + rt * (1 - tt) / (rb * (1 + tb)))
+        hi = cfg["vref_max"] * (1 + rt * (1 + tt) / (rb * (1 - tb)))
+        cites = cfg["cite"] if isinstance(cfg["cite"], list) else [cfg["cite"]]
+        return lo, hi, cites, [e + f" (regulator {reg} worst case for {rail})" for e in est]
+    return None

@@ -184,12 +184,24 @@ def touching(results, rules, subject):
     return [r for r in results if r.rule_id in rules and (set(r.refs) | set(r.nets)) & subject]
 
 
+WOULD_FAIL = "NEEDS-REVIEW (would fail)"
+
+
+def grade(r):
+    """FAIL > NEEDS-REVIEW that would fail once its limit is established > NEEDS-REVIEW."""
+    if r.status == "FAIL":
+        return "FAIL"
+    if r.status == "NEEDS-REVIEW" and "would fail" in r.message:
+        return WOULD_FAIL
+    return r.status
+
+
 def judge(base, mut, rules, subject):
-    b = collections.Counter(r.status for r in touching(base, rules, subject))
-    m = collections.Counter(r.status for r in touching(mut, rules, subject))
-    level = "FAIL" if m["FAIL"] > b["FAIL"] else "NEEDS-REVIEW" if m["NEEDS-REVIEW"] > b["NEEDS-REVIEW"] else None
-    seen = {(r.fingerprint, r.status) for r in base}  # evidence: only results the mutation produced
-    new = [r for r in touching(mut, rules, subject) if r.status == level and (r.fingerprint, r.status) not in seen][:3] if level else []
+    b = collections.Counter(grade(r) for r in touching(base, rules, subject))
+    m = collections.Counter(grade(r) for r in touching(mut, rules, subject))
+    level = next((g for g in ("FAIL", WOULD_FAIL, "NEEDS-REVIEW") if m[g] > b[g]), None)
+    seen = {(r.fingerprint, grade(r)) for r in base}  # evidence: only results the mutation produced
+    new = [r for r in touching(mut, rules, subject) if grade(r) == level and (r.fingerprint, grade(r)) not in seen][:3] if level else []
     return level, [r.message[:200] for r in new]
 
 
@@ -221,6 +233,7 @@ def table(rows):
         out.append(f"| {r['id']} | {r['mutation']} | {', '.join(r['rules'])} | {r['caught'] or 'MISSED'} | {ev} |")
     caught = [r for r in rows if r["caught"]]
     out.append(f"\nCaught {len(caught)}/{len(rows)} ({sum(r['caught'] == 'FAIL' for r in rows)} as FAIL, "
+               f"{sum(r['caught'] == WOULD_FAIL for r in rows)} as NEEDS-REVIEW that would fail once its limit is cited, "
                f"{sum(r['caught'] == 'NEEDS-REVIEW' for r in rows)} as NEEDS-REVIEW). Baseline FAILs on a mutated subject: "
                f"{sum(bool(r['baseline_fail_on_subject']) for r in rows)}.")
     return "\n".join(out)

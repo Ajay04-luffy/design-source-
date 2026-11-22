@@ -393,14 +393,20 @@ def power_pin_rail(ctx, rule):
                               evidence=[ctx.tool(f"netlist: {p['ref']}.{p['pin']} power_in on {p['net']}")]))
             continue
         (rmin, rmax, rcite), (pl, pcite) = rail, lim
-        est, nominal = [], None
-        if rcite is None:  # rail voltage from the net name only: assume nominal +-10 % until Phase 3 calculates rail ranges
+        est, nominal, reg_cites = [], None, []
+        if rcite is None:  # a regulated rail: the regulator's worst case (Phase 3) replaces the net-name estimate
+            from app.rules.calc import rail_range
+            rr = rail_range(m, p["net"])
+            if rr:
+                rmin, rmax, reg_cites, est = rr[0], rr[1], rr[2], list(rr[3])
+        if rcite is None and not reg_cites:  # rail voltage from the net name only: nominal +-10 % (an estimate)
             nominal, rmin, rmax = rmin, rmin * (1 - NAME_RAIL_TOL), rmax * (1 + NAME_RAIL_TOL)
             est.append(f"ESTIMATE: {p['net']} = {nominal:g} V nominal ±{NAME_RAIL_TOL:.0%} (from the net name; real range in Phase 3)")
         margin = min((pl["max"] - rmax) / pl["max"], (rmin - pl["min"]) / rmin)
         ev = [ctx.tool(f"netlist: {p['ref']}.{p['pin']} on {p['net']}"), data.citation(pcite)] + ([data.citation(rcite)] if rcite else [])
+        ev += [data.citation(c) for c in reg_cites]
         note = rcite and not is_vendor(rcite["file"])
-        src = "design note" if note else "cited" if rcite else "net name ±10 % estimate"
+        src = "design note" if note else "cited" if rcite else "regulator worst case" if reg_cites else "net name ±10 % estimate"
         msg = (f"{where} on {p['net']}: rail {rmin:g}–{rmax:g} V ({src}) vs recommended {pl['min']:g}–{pl['max']:g} V; "
                f"margin {margin:.1%}")
         if nominal is not None and not pl["min"] <= nominal <= pl["max"]:

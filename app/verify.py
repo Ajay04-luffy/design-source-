@@ -33,7 +33,8 @@ def check_status(cid, spec, results, text=""):
     mine = [r for r in results if cid in r.check_ids]
     rows = []
     for st in sts:
-        hit = [r for r in mine if r.rule_id in st.get("rules", []) and (not st.get("refs") or set(st["refs"]) & set(r.refs))]
+        hit = [r for r in mine if r.rule_id in st.get("rules", []) and (not st.get("refs") or set(st["refs"]) & set(r.refs))
+               and (not st.get("subjects") or any(sub in (r.detail or {}).get("subject", "") for sub in st["subjects"]))]
         rows.append({"text": st["text"], "status": max((r.status for r in hit), key=STATUSES.index) if hit else None,
                      **({"note": st["note"]} if st.get("note") else {})})
     covered = [r["status"] for r in rows if r["status"]]

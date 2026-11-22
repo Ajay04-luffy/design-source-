@@ -12,6 +12,7 @@ def test_every_mutation_caught_without_false_positives():
     for r in rows.values():
         assert r["caught"] and r["evidence"], r
         assert not r["baseline_fail_on_subject"] and not r["collateral_new_fails"], r
-    assert {i for i, r in rows.items() if r["caught"] == "FAIL"} == {"2", "3", "4", "5", "6"}
+    assert {i for i, r in rows.items() if r["caught"] == "FAIL"} == {"2", "4", "5", "6"}
+    assert rows["3"]["caught"] == "NEEDS-REVIEW (would fail)"  # 100k pull-up: the I2C limit is uncited until UM10204 is in docs/
     assert any("U11.49" in e for e in rows["1a"]["evidence"])  # the pin that lost its capacitor
     assert any("extra_footprint" in x and "C78" in x for x in rows["1b"]["extra"])  # DRC parity sees the schematic-only removal

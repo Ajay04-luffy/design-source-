@@ -60,6 +60,15 @@ The model is built from the KiCad sources (netlist export + board file); schemat
 <table>{% for l in located %}<tr><td class="mono">{{ l.n }}</td><td class="mono">{{ l.id }}</td><td>{{ l.title }} ({{ l.count }} location{{ "s" if l.count != 1 }})</td></tr>{% endfor %}</table>
 {% endif %}
 
+{% if simulations %}<h2>Simulations ({{ simulations|length }})</h2>
+<p>ngspice runs on the board circuits. Behavioral models are estimates; a model that has not reproduced its cited datasheet
+figure cannot support a pass. Limits come from a datasheet, an approved design target, or are marked as not established.</p>
+{% for sm in simulations %}<h3 style="font-size:9.5pt;margin:4mm 0 1mm">{{ sm.name }} <span class="muted mono">{{ sm.run }} · {{ sm.checks|join(", ") }}</span></h3>
+<p class="muted">{{ sm.how or "" }} · Models: {% for m in sm.models %}{{ m.id }} ({{ "Vendor" if m.kind == "vendor" else "Behavioral" }}, {{ "validated " ~ (m.validation_runs or [])|join(", ") if m.validated else "NOT validated" }}){% if not loop.last %}; {% endif %}{% endfor %}</p>
+{% for c in sm.criteria %}<p><span class="{{ c.status }}">{{ c.status }}</span> {{ c.message }}{% if c.estimates %}<br><span class="muted">{{ c.estimates|join(" · ") }}</span>{% endif %}</p>{% endfor %}
+{% if sm.plot %}<img class="board" src="{{ sm.plot }}" alt="Waveforms of {{ sm.name }}">{% endif %}
+{% endfor %}{% endif %}
+
 {% if fails %}<h2>Recommended fixes</h2>
 <table><tr><th>Rule</th><th>Result</th><th>Suggestion</th></tr>
 {% for r in fails %}<tr><td class="mono">{{ r.rule }}</td><td>{{ r.message }}</td><td class="ai">{{ r.fix or "AI reasoning: see the result; no automatic suggestion" }}</td></tr>{% endfor %}

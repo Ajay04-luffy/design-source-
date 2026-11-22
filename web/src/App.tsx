@@ -2,6 +2,8 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { api, Envelope, FeedItem, openReport, post, ReportRow, Unauthorized } from "./api";
 import { EvidenceLine, VerdictBadge } from "./Badges";
 import Feed from "./Feed";
+import Sim from "./Sim";
+import Targets from "./Targets";
 import Viewer, { Highlight } from "./Viewer";
 
 type Block = { key: string; no: number; title: string; parts: number; checks: number; pill: string; open_findings: number };
@@ -28,6 +30,8 @@ export default function App() {
   if (me === undefined) return null;
   if (me === null) return <Login onDone={setMe} />;
   if (location.pathname === "/help/connector") return <Help />;
+  if (location.pathname.startsWith("/sim/")) return <Sim id={location.pathname.split("/")[2]} />;
+  if (location.pathname === "/targets") return <Targets />;
   return <Main me={me} onLogout={() => setMe(null)} />;
 }
 
@@ -148,6 +152,7 @@ function Main({ me, onLogout }: { me: string; onLogout: () => void }) {
         )}
         <div className="ml-auto flex items-center gap-2 text-sm">
           <button className={btn} onClick={() => setReports(!reports)} aria-expanded={reports}>Reports</button>
+          <a href="/targets" className="text-sky-700 underline dark:text-sky-400">Design targets</a>
           <a href="/help/connector" className="text-sky-700 underline dark:text-sky-400">Open in Claude</a>
           <span className="text-zinc-500">{me}</span>
           <button className={btn} onClick={() => post("/api/logout").finally(onLogout)}>Log out</button>

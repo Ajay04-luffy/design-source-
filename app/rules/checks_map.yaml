@@ -36,24 +36,39 @@
   rules: []
 - id: PWR-07
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [formulas]
+  statements:
+    - {text: "VPROG = 4 V x 12.4 / 112.4 = 0.441 V; PLIM = 10 x 20 A x 0.441 V = 88 W", rules: [formulas], subjects: [pwr07_plim]}
+    - {text: "Compare with the IPB033N10N5LF SOA curve at 52 V for 1.5 ms", note: "the SOA curve (datasheet p.6, Diagram 3) is read by a person (KO-18)"}
 - id: PWR-08
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [formulas]
+  statements:
+    - {text: "Fault timer = 10 nF x 4 V / 27 uA = about 1.5 ms", rules: [formulas], subjects: [pwr08_timer]}
+    - {text: "Retry about 0.2 s (duty under 1 %)", note: "retry timing not modelled yet"}
 - id: PWR-09
   type: Re-calculate
   method: human
   rules: []
 - id: PWR-10
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [formulas]
+  statements:
+    - {text: "On above 20.2 V", rules: [formulas], subjects: [pwr10_on]}
+    - {text: "Off below 18.7 V", note: "UVEN hysteresis calculation not added yet"}
+    - {text: "Off above 30.2 V", rules: [formulas], subjects: [pwr10_ov]}
 - id: PWR-11
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [formulas]
+  statements:
+    - {text: "On above 19.2 V", rules: [formulas], subjects: [pwr11_on]}
+    - {text: "Off below 17.8 V", note: "UVEN hysteresis calculation not added yet"}
+    - {text: "Off above 52.5 V", rules: [formulas], subjects: [pwr11_ov]}
+    - {text: "Back on below 49 V", note: "OV hysteresis calculation not added yet"}
 - id: PWR-12
   type: Reviewer to decide
   method: human
@@ -64,16 +79,22 @@
   rules: []
 - id: PWR-14
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [formulas]
+  statements:
+    - {text: "VIN_SENSE: 33 V gives 3.0 V (inside the ADC range)", rules: [formulas], subjects: [pwr14_vin_sense]}
+    - {text: "VMOT_SENSE: 55 V gives 2.67 V (inside the ADC range)", rules: [formulas], subjects: [pwr14_vmot_sense]}
 - id: PWR-15
   type: Reviewer to decide
   method: human
   rules: []
 - id: PWR-16
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [sim_results]
+  statements:
+    - {text: "Brake trip = 53.6 V", rules: [sim_results], subjects: ["PWR-16 brake clamp trip"]}
+    - {text: "Hysteresis from the 2.2 M feedback resistor (design note: about 0.8 V)", rules: [sim_results], subjects: ["PWR-16 brake clamp release"]}
 - id: PWR-17
   type: Re-calculate
   method: human
@@ -108,8 +129,11 @@
   rules: []
 - id: PWR-24
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [sim_results]
+  statements:
+    - {text: "12 V buck: crossover about 14 kHz, phase margin", rules: [sim_results], subjects: ["U7 loop gain"]}
+    - {text: "5 V bucks: crossover about 20 kHz, phase margin", rules: [sim_results], subjects: ["U8 loop gain", "U9 loop gain"]}
 - id: PWR-25
   type: Re-calculate
   method: rules
@@ -188,8 +212,10 @@
     - {text: "Load of ten drivers about 0.3-0.5 A: confirm", note: "a load estimate for a person to confirm"}
 - id: GSP-03
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [sim_results]
+  statements:
+    - {text: "Compensation 4.32 k, 82 nF, 180 pF for 47 uH and 44 uF: re-calculate", rules: [sim_results], subjects: ["U13 loop gain"]}
 - id: GSP-04
   type: Compare with datasheet
   method: human
@@ -226,8 +252,10 @@
   rules: []
 - id: DRV-07
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [sim_results]
+  statements:
+    - {text: "Switching time and shoot-through margin (BBM) with 10 ohm gate resistors, Qg 30 nC, Qgd 6 nC", rules: [sim_results], subjects: ["DRV-07"]}
 - id: DRV-08
   type: Compare with datasheet
   method: rules
@@ -471,8 +499,10 @@
   rules: []
 - id: CM5-10
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [formulas]
+  statements:
+    - {text: "Module supply up to 5 A at 5 V from its own TPS54560 (limit at least 6.3 A)", rules: [formulas], subjects: [cm510_current]}
 - id: CM5-11
   type: Reviewer to decide
   method: human

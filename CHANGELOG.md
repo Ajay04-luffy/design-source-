@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-23: Phase 3 (SPICE, scenario specs, model library), awaiting review
+- **Model library:** vendor models fetched on the host with pinned sha256 (TPS2493, TPS54560, UCC27524); 12 behavioral models from cited datasheet values. Every model reproduces at least one cited figure (validation runs); unvalidated models block a PASS.
+- **TPS2493:** syntax-only translation (TABLE -> clamped pwl, numbers unchanged) fixes the gate drive in ngspice; the translated model passes 3 figures but can't run the board circuit, so the behavioral model decides (estimate); reduced-bench cross-check agrees within 1 %.
+- **KO-18** (high): into a short, Q3 dissipates up to 83 W / 1.01 J over 22.9 ms (Q6 at 52 V: 74 W / 0.34 J) before the timer runs; estimate; compare with the SOA (p.6). PLIM worst case 57-123 W.
+- **Simulations on the board circuits:** PWR-09 inrush (1.10 A, 116 ms), PWR-16 brake trip 53.87 V (worst 54.69 V, 0.3 V under the TMC5160 55 V; hysteresis 0.96 V), buck loops (U7 14.1 kHz, U8 21.3 kHz; margins pending the target), DRV-07 turn-off 56-58 ns vs 128 ns (PASS).
+- **Re-calculate formulas** for PWR-07, 08, 10, 11, 14 and CM5-10: U4's OV trip can be as low as 49.8 V (below the 50 V supply setting; would fail the pending VMOT target).
+- **Scenario specs** (draft -> confirm with the shown hash -> run), MC and sweeps on the worst case; simulation screen with Plotly and limit lines; design targets page for the reviewer; 5 new MCP tools (21 in all); report simulation section with plots.
+- **Rail ranges:** regulated rails now use the regulator worst case (stricter than nominal).
+- **Mutations:** 7/7 caught; mutation 3 (100k pull-up) as "NEEDS-REVIEW, would fail" until UM10204 is cited.
+
 ## 2026-11-22: Phase 2 complete
 - **KO-17** (medium, NEEDS-REVIEW, PWR-05, U2/U4): the TPS2493 current-limit threshold is specified at VPROG = 4 V; the design sets VPROG ≈ 0.44 V (R7 100k / R8 12.4k from VREF; R23/R24 on U4), so the power-limit function is active. Cites datasheet p.3 and the netlist. The power-limit calculation is Phase 3.
 - **I²C rise time** results are NEEDS-REVIEW until the I²C specification (NXP UM10204) is in docs/ and cited (DSI_SDA/SCL lost their PASS).

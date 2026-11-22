@@ -72,3 +72,8 @@ def test_per_pin_subject_separates_fingerprints():
     b = Result("power_pin_rail", "FAIL", "U11.15 VDD on +3V3: x", refs=["U11"], nets=["+3V3"], detail={"subject": "U11.15 VDD on +3V3"})
     assert a.fingerprint != b.fingerprint
     assert Result("r", "FAIL", "m", refs=["U1"]).fingerprint == "r|U1|"  # rules without a subject keep their ids
+
+
+def test_a_fail_against_an_unestablished_limit_is_needs_review():
+    r = engine.guard(Result("x", "FAIL", "OV trip 49.8 V vs >= 50 V", evidence=[EV], detail={"uncited_requirement": ["design target vmot_window pending reviewer approval"]}))
+    assert r.status == "NEEDS-REVIEW" and "would fail" in r.message

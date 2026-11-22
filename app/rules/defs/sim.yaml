@@ -1,0 +1,5 @@
+- id: sim_results
+  method: sim:latest
+  description: Latest judged simulation of each scenario (loop gain, brake trip, gate timing), with model validation re-checked
+  severity: medium
+  pass: the simulated worst case meets its cited limit or approved target, on validated models

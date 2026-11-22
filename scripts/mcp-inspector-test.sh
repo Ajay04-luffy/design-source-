@@ -21,7 +21,7 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL" -H 'authorization: 
 # 2. tools/list through the Inspector
 list=$($INSPECTOR --header "Authorization: Bearer $TOKEN" --method tools/list --strict) || bad "tools/list --strict reported schema errors"
 names=$(echo "$list" | python3 -c 'import json,sys; print(" ".join(sorted(t["name"] for t in json.load(sys.stdin)["tools"])))' 2>/dev/null || true)
-want="create_report design_overview get_block get_check get_component get_net get_report get_run list_checks list_findings record_finding run_check run_drc run_erc search_docs trace_path"
+want="create_report create_scenario design_overview get_block get_check get_component get_net get_report get_run get_scenario get_sim_result list_checks list_findings list_models record_finding run_check run_drc run_erc run_scenario search_docs trace_path"
 [ "$names" = "$want" ] && ok "tools/list: $names" || bad "tools/list: $names"
 
 # 3. one tools/call per tool; each result must carry the envelope
@@ -54,6 +54,8 @@ call get_run --tool-arg run=verify
 call create_report --tool-arg kind=check --tool-arg scope=PWR-05
 call get_report --tool-arg report_id=latest
 call record_finding --tool-arg target=KO-05 --tool-arg verdict=comment "--tool-arg=note=inspector end-to-end test"
+call list_models
+call create_scenario '--tool-arg=spec={"name": "Inspector: U7 feedback divider", "refs": ["R49", "R50"], "bindings": {"+12V": "V 12", "B12_FB": "open"}, "analysis": "op", "measurements": [{"name": "vfb", "fn": "final", "probe": {"v": "B12_FB"}}]}'
 call run_erc
 call run_drc
 

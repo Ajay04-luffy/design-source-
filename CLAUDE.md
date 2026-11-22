@@ -1,6 +1,6 @@
 # PCB Review Assistant
 
-**Status (22 Nov 2026): Phase 2 complete and live at https://review.zdime.in** (rule engine, 13 of 111 checks automated, PDF reports, 16 MCP tools, mutation tests 7/7). **Next: Phase 3** (SPICE and the "Re-calculate" checks). Documents the owner should add: `docs/DOCUMENTS-NEEDED.md`. Vendor SPICE models checked for ngspice: `docs-generated/spice-models-needed.md`.
+**Status (23 Nov 2026): Phase 3 built, awaiting the owner's review** (SPICE with validated vendor and behavioral models, scenario specs, simulation screen, design targets for reviewer approval, Re-calculate formulas; 21 MCP tools). Phase 2 is complete. **Next: Phase 4** (digital/interface checks, sequencing). Documents the owner should add: `docs/DOCUMENTS-NEEDED.md`. Vendor SPICE models checked for ngspice: `docs-generated/spice-models-needed.md`.
 
 A web app plus a remote MCP server that help a professor review the rev A 3D-printer mainboard (in `design-source/`). The professor chats in his own Claude app, which calls our tools through a custom connector. The full spec is in `pcb-review-assistant-prompt.md`.
 
@@ -50,6 +50,14 @@ Never guess part values, pins or nets.
   - `verify.py`: the verification job (results → `rule_result`, check roll-up, one finding per failing subject, FIXED on re-run, one report per run)
   - `report.py` + `templates/report.html`: Jinja2 + WeasyPrint PDF reports in `data/reports/<id>/`
   - `mutate.py`: mutation tests on a copy of the KiCad sources (`python -m app.mutate`)
+  - `sim/` (Phase 3): SPICE
+    - `model_map.yaml`: every model (vendor file or behavioral from cited values), its pins and its validation figures
+    - `models.py` (model text, sha, deciding model = highest-priority *validated* candidate), `validate.py` (`python -m app.sim.validate`)
+    - `translate.py`: syntax-only PSpice -> ngspice translation (host side, after `scripts/fetch-models.sh`)
+    - `netlist.py` (subcircuit from the KiCad model, MLCC DC-bias derating), `runner.py` (ngspice batch), `measure.py`
+    - `scenario.py` (spec, hash), `service.py` (draft -> confirm -> run), `execute.py` (worker job `sim`)
+    - benches: `hotswap.py` (PWR-09, KO-18, cross-check), `brake.py` (PWR-16), `loop.py` (PWR-24, GSP-03), `drv07.py`
+    - `targets.py` + `rules/data/targets.yaml`: design targets, approved by the reviewer in the web app
   - `mcp_server.py`: MCPServer tools, `audited` wrapper (DB session + audit_log), `BearerAuth` middleware
   - `api.py`: FastAPI for the web UI (session login, feed, review, search, locate, files, runs)
   - `auth.py`: tokens, argon2 passwords, per-IP failure rate limit
@@ -92,6 +100,9 @@ scripts/fresh-clone-test.sh                                       # clone GitHub
 docker compose exec api python -m pytest -q -m slow tests/test_mutations.py   # mutation tests, ~5 min
 docker compose exec api python -m app.cli verify                  # run every rule now (also queued after each ERC run)
 docker compose exec api python -m app.mutate                      # mutation catch-rate table
+scripts/fetch-models.sh                                           # host: vendor SPICE models into data/models (sha-pinned) + translation
+docker compose exec api python -m app.sim.validate                # every model against its cited datasheet figure(s)
+docker compose exec api python -m app.sim.loop                    # buck loops (also brake, drv07, hotswap modules)
 docker compose exec api python -m tests.rag_eval                  # retrieval eval on the live index
 scripts/mcp-inspector-test.sh   # MCP end to end with the official Inspector (throwaway token)
 scripts/ui-e2e.sh               # browser check of the UI (needs playwright-cli; throwaway user)
@@ -133,6 +144,15 @@ Code under `app/`, `tests/` and `docs/` is bind-mounted, so restart a service to
 - **Findings have `scope`** (`parts` or `board`). Board-level ones (KO-01, KO-11, KO-12) are excluded from block pills and shown once in the top bar.
 - **PDF extraction:** pypdf, then `pdftotext -layout` for pages with 3 or more glued tokens of 20+ letters (`docs.glued`).
 - **Feed:** findings, check results and ERC/DRC runs, newest first. Audit lookups appear only with "Show lookups". Reviews target `finding:<id>`, `check_result:<id>` or `tool_run:<id>`.
+
+### Phase 3 decisions
+- **Models:** vendor files only via `scripts/fetch-models.sh` (host, sha-pinned, never committed, encrypted files refused). Every model, vendor or behavioral, must reproduce at least one cited datasheet figure (a `model_validation` run per figure, tied to the model's sha256) before a check may use it; unvalidated -> NEEDS-REVIEW. Weak validations (the figure was also used in the fit) are labelled in `model_map.yaml`.
+- **TPS2493:** ngspice smooths PSpice TABLE corners (gate drive -4 mA instead of +22 uA), so `translate.py` rewrites TABLE sources as clamped `pwl()` B-sources, every number unchanged (test). The translated model passes 3 cited figures but can't converge on the board circuit (VDMOS FET in the loop), so the behavioral TPS2493 decides there (estimate); a reduced bench with TI's IRF540NS agrees within 1 % (supporting only). Cross-check threshold 15 %.
+- **Behavioral models** (estimates under the 30 % rule): TPS2493, IPB033N10N5LF (triode-fit VDMOS, weak validation), BSC070N10NS5 (validated on Rds at 6 V and Qg), BZT52C12, TL431, LM393, MMBTA06, TPS54560 averaged (loop only), TMC5160 gate driver.
+- **Loop analysis** counts only for the externally compensated TPS54560 with cited gm, dc gain and gmps; internally compensated parts never decide. MLCC DC-bias derating is a labelled estimate (no capacitor datasheets).
+- **Design targets** (`targets.yaml`, each with a reason) need the reviewer's approval in the web app (`TARGET_APPROVERS`, default harsha; append-only records). A FAIL against an unestablished limit is NEEDS-REVIEW "would fail"; the mutation judge ranks that above a plain NEEDS-REVIEW.
+- **Re-calculate formulas** (`defs/formulas.yaml`, `calc:formula`): worst case at every corner of cited/netlist/estimated inputs; the check-text number is information only. Regulated rails use the regulator's worst case in power_pin_rail.
+- **DRV-07:** the TMC5160 drives the bridge FETs directly (not the UCC27524).
 
 ### Phase 2 decisions
 - **Rules run on the KiCad sources, not on `schematic-reference.json`** (which is generated from the schematic), so a bug injected into the files reaches them. `build_model` takes about 3 s.
