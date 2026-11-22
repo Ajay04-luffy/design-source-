@@ -125,7 +125,9 @@ def test_feed_collapses_reruns(client):  # 6
     pwr = [i for i in feed if i["kind"] == "check_result" and i["id"] == "PWR-01"]
     drc = [i for i in feed if i["kind"] == "tool_run" and i["id"].startswith("drc-")]
     assert len(pwr) == 1 and pwr[0]["runs"] == 2
-    assert [i["id"] for i in drc] == ["drc-b"] and drc[0]["runs"] == 2
+    with session() as s:  # other modules may have added finished DRC runs to the shared test DB
+        done = s.query(ToolRun).filter(ToolRun.kind == "drc", ToolRun.status == "done").count()
+    assert [i["id"] for i in drc] == ["drc-b"] and drc[0]["runs"] == done >= 2
     with session() as s:
         s.execute(delete(CheckResult))
         s.execute(delete(ToolRun).where(ToolRun.id.in_(["drc-a", "drc-b"])))

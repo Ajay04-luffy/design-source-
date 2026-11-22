@@ -30,10 +30,11 @@ Rules for your answers:
 - For ERC/DRC, lead with the number that needs attention, not the raw total; known-benign items are classified.
 - If the design data can't answer, say so. Don't guess part values, pin numbers or net names.
 - Give the user the view_url so they can see the parts highlighted in the review app.
-- The review app (not this chat) is the record of truth for verdicts and findings."""
+- The review app (not this chat) is the record of truth for verdicts and findings.
+- record_finding only stores the user's own decision (accept, reject, comment) when they ask you to: never on your own."""
 
 current_user = contextvars.ContextVar("current_user", default="local")
-mcp = MCPServer(name="pcb-review", title="PCB Review Assistant", instructions=INSTRUCTIONS, version="phase1")
+mcp = MCPServer(name="pcb-review", title="PCB Review Assistant", instructions=INSTRUCTIONS, version="phase2")
 
 
 def audited(fn):
@@ -130,6 +131,72 @@ def get_check(s, user, check_id: Annotated[str, Field(description="manual check 
     """One manual check: full text, method, status, linked findings with their evidence, and passages pre-gathered
     for the reviewer. The result is recorded in the review app's findings feed."""
     return services.get_check(s, check_id, user=user, via="mcp", record=True)
+
+
+@mcp.tool(annotations=RO)
+@audited
+def list_findings(s, user, status: Annotated[str | None, Field(description="OPEN, ACCEPTED, REJECTED or FIXED")] = None,
+                  source: Annotated[str | None, Field(description="preloaded, ingest or rule")] = None,
+                  verdict: str | None = None, check_id: str | None = None, text: str | None = None, page: int = 1) -> Envelope:
+    """Findings (known issues, ingest notes, rule FAILs), filterable and paged, each with its strongest evidence line."""
+    return services.list_findings(s, status=status, source=source, verdict=verdict, check_id=check_id, text=text, page=page)
+
+
+@mcp.tool(annotations=RO)
+@audited
+def get_run(s, user, run: Annotated[str, Field(description="a run id, or erc / drc / verify / check for the latest of that kind")]) -> Envelope:
+    """One ERC, DRC, verification or check run: status and result (ERC/DRC needs-attention breakdown, rule counts)."""
+    return services.get_run(s, run)
+
+
+@mcp.tool(annotations=RO)
+@audited
+def get_report(s, user, report_id: Annotated[str, Field(description="report id, or 'latest'")] = "latest") -> Envelope:
+    """A generated report: title, result counts, the runs it used and a link to the PDF in the review app."""
+    return services.get_report(s, report_id)
+
+
+RUN = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}
+
+
+@mcp.tool(annotations=RUN)
+@audited
+def run_check(s, user, check_id: Annotated[str, Field(description="manual check ID, e.g. PWR-05")]) -> Envelope:
+    """Run one check's rules now on the ingested KiCad sources and record the result (automated checks: worst rule
+    result with evidence; human-review checks: the pre-gathered evidence, status unchanged)."""
+    return services.run_check(s, check_id, user=user, via="mcp")
+
+
+@mcp.tool(annotations=RUN)
+@audited
+def run_erc(s, user) -> Envelope:
+    """Start an ERC run (both rule variants, about a minute); a verification run follows it. Returns at once."""
+    return services.run_tool(s, "erc", user=user)
+
+
+@mcp.tool(annotations=RUN)
+@audited
+def run_drc(s, user) -> Envelope:
+    """Start a DRC run with schematic parity (both rule variants, about a minute). Returns at once."""
+    return services.run_tool(s, "drc", user=user)
+
+
+@mcp.tool(annotations=RUN)
+@audited
+def create_report(s, user, kind: Annotated[str, Field(description="board, check, block or verify")] = "board",
+                  scope: Annotated[str | None, Field(description="check id (PWR-05), block key (power) or verify run id")] = None) -> Envelope:
+    """Generate a PDF report (the whole-board one lists every PASS with its evidence for spot-checking)."""
+    return services.create_report(s, kind, scope, user=user)
+
+
+@mcp.tool(annotations=RUN)
+@audited
+def record_finding(s, user, target: Annotated[str, Field(description="finding:KO-03, check_result:12, tool_run:<id>, or a finding id")],
+                   verdict: Annotated[str, Field(description="accept, reject or comment")],
+                   note: str | None = None) -> Envelope:
+    """Store the user's own review decision, attributed to them and append-only. It never changes a tool verdict
+    or a finding's status. Only when the user asks for it."""
+    return services.record_finding(s, target, verdict, note=note, user=user)
 
 
 # ---------------------------------------------------------------- HTTP wrapper

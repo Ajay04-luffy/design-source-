@@ -66,7 +66,10 @@ def audit_count(db, tool):
 
 ALL_CALLS = [("design_overview", {}), ("get_block", {"key": "drv"}), ("get_component", {"refdes": "U10"}),
              ("get_net", {"name": "GND"}), ("trace_path", {"from": "U11", "to": "U12"}),
-             ("search_docs", {"query": "TPS62933 input voltage"}), ("list_checks", {}), ("get_check", {"check_id": "CM5-09"})]
+             ("search_docs", {"query": "TPS62933 input voltage"}), ("list_checks", {}), ("get_check", {"check_id": "CM5-09"}),
+             ("list_findings", {}), ("get_run", {"run": "erc"}), ("run_check", {"check_id": "PWR-05"})]
+WRITE_TOOLS = {"run_check", "run_erc", "run_drc", "create_report", "record_finding"}  # not read-only: start runs or add records
+OTHER_TOOLS = {"run_erc", "run_drc", "create_report", "record_finding", "get_report"}  # tested on their own below
 
 
 @pytest.mark.parametrize("name,args", ALL_CALLS)
@@ -89,10 +92,10 @@ def test_tools_listed_without_internal_params(tools_db):
         async with Client(mcp) as c:
             return await c.list_tools()
     tools = {t.name: t for t in asyncio.run(go()).tools}
-    assert set(tools) == {n for n, _ in ALL_CALLS}
+    assert set(tools) == {n for n, _ in ALL_CALLS} | OTHER_TOOLS
     for t in tools.values():
         assert not {"s", "user"} & set(t.input_schema.get("properties", {}))
-        assert t.annotations.read_only_hint
+        assert t.annotations.read_only_hint == (t.name not in WRITE_TOOLS), t.name
 
 
 def test_design_overview(tools_db):
@@ -284,3 +287,68 @@ def test_tool_evidence_dropped_without_run(tools_db, db):
         f = services.finding_evidence(db, db.get(services.Finding, "KO-01"))
         assert f == []  # no finished DRC run: the claim is not shown as verified
         db.rollback()
+
+
+# ---------------------------------------------------------------- Phase 2 tools
+
+def test_run_check_automated_and_human(tools_db, db):
+    env = call("run_check", {"check_id": "pwr-05"})
+    assert env.verdict == "PASS" and env.evidence and env.data["results"][0]["rule"] == "hotswap_current_limit"
+    run = db.get(ToolRun, env.data["run_id"])
+    assert run.kind == "check" and run.status == "done" and run.args == ["PWR-05"]
+    assert db.scalar(select(CheckResult).where(CheckResult.check_id == "PWR-05").order_by(CheckResult.at.desc()).limit(1)).verdict == "PASS"
+    assert call("run_check", {"check_id": "CM5-09"}).verdict == "NEEDS-REVIEW"  # human check: evidence only
+    with pytest.raises(LookupError):
+        call("run_check", {"check_id": "NOPE-1"})
+
+
+def test_run_erc_queues_once_and_get_run(tools_db, db):
+    from app.core.models import Job
+    db.execute(delete(Job).where(Job.kind == "erc", Job.status.in_(["queued", "running"])))  # no worker runs in tests
+    db.commit()
+    first, again = call("run_erc"), call("run_erc")
+    assert first.verdict == "INFO" and first.data["queued"] and not again.data["queued"]
+    db.execute(delete(Job).where(Job.id == first.data["job"]))
+    db.commit()
+    env = call("get_run", {"run": "erc"})
+    assert env.data["run_id"] == "erc-test" and env.evidence[0].run_id == "erc-test"
+    assert call("get_run", {"run": "erc-test"}).data["run_id"] == "erc-test"
+    with pytest.raises(LookupError):
+        call("get_run", {"run": "erc-nope-1"})
+
+
+def test_create_and_get_report(tools_db):
+    env = call("create_report", {"kind": "check", "scope": "PWR-05"})
+    assert env.data["kind"] == "check" and env.data["pdf_url"].endswith(f"/api/reports/{env.data['id']}/pdf")
+    assert call("get_report", {"report_id": "latest"}).data["id"] == env.data["id"]
+    with pytest.raises(LookupError):
+        call("create_report", {"kind": "check", "scope": "NOPE-1"})
+
+
+def test_record_finding_append_only_and_attributed(tools_db, db):
+    from app.core.models import Finding, ReviewAction
+    from app.mcp_server import current_user
+    tok = current_user.set("test-prof")
+    try:
+        before = db.get(Finding, "KO-05").status
+        env = call("record_finding", {"target": "KO-05", "verdict": "accept", "note": "agree"})
+        assert env.data["target"] == "finding:KO-05" and env.data["user"] == "test-prof"
+        call("record_finding", {"target": "finding:KO-05", "verdict": "comment", "note": "second look"})
+        db.expire_all()
+        assert db.get(Finding, "KO-05").status == before  # never changes the status or the verdict
+        rows = db.scalars(select(ReviewAction).where(ReviewAction.target == "finding:KO-05", ReviewAction.user == "test-prof")).all()
+        assert [r.action for r in rows][-2:] == ["accept", "comment"]
+        for bad in ({"target": "KO-05", "verdict": "approve"}, {"target": "KO-05", "verdict": "comment"},
+                    {"target": "finding:NOPE", "verdict": "accept"}):
+            with pytest.raises(LookupError):
+                call("record_finding", bad)
+    finally:
+        current_user.reset(tok)
+
+
+def test_list_findings_filters_and_pages(tools_db):
+    d = call("list_findings", {"source": "preloaded"}).data
+    assert d["total"] == 16 and all(f["source"] == "preloaded" for f in d["findings"])
+    assert call("list_findings", {"check_id": "CM5-09"}).data["findings"][0]["id"] == "KO-03"
+    p2 = call("list_findings", {"source": "preloaded", "page": 2}).data  # 20 per page: 16 fit on page 1
+    assert p2["total"] == 16 and p2["page"] == 2 and p2["findings"] == []

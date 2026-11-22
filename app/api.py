@@ -18,7 +18,8 @@ from app.core.models import (AuditLog, Block, Check, CheckResult, Component, Fin
 from app.worker import enqueue_once
 
 DOCS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs")
-LOOKUP_TOOLS = ("design_overview", "get_block", "get_component", "get_net", "trace_path", "search_docs", "list_checks")
+LOOKUP_TOOLS = ("design_overview", "get_block", "get_component", "get_net", "trace_path", "search_docs", "list_checks",
+                "list_findings", "get_run", "get_report")
 
 
 @asynccontextmanager
@@ -305,11 +306,11 @@ class Review(BaseModel):
 
 @app.post("/api/review/{target}")
 def review(target: str, body: Review, u=Depends(user), s=Depends(db)):
-    kind, _, key = target.partition(":")
-    exists = {"finding": lambda: s.get(Finding, key), "check_result": lambda: key.isdigit() and s.get(CheckResult, int(key)),
-              "tool_run": lambda: s.get(ToolRun, key)}.get(kind, lambda: None)()
-    if not exists:
+    try:
+        target, exists = services.review_target(s, target)
+    except services.NotFound:
         raise HTTPException(404, f"unknown feed item {target}")
+    kind = target.split(":")[0]
     if body.action not in ("accept", "reject", "comment") or (body.action == "comment" and not (body.comment or "").strip()):
         raise HTTPException(422, "action must be accept, reject or comment (comment needs text)")
     if kind == "finding" and exists.severity == "info" and body.action != "comment":

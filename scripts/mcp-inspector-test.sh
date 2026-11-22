@@ -21,7 +21,7 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL" -H 'authorization: 
 # 2. tools/list through the Inspector
 list=$($INSPECTOR --header "Authorization: Bearer $TOKEN" --method tools/list --strict) || bad "tools/list --strict reported schema errors"
 names=$(echo "$list" | python3 -c 'import json,sys; print(" ".join(sorted(t["name"] for t in json.load(sys.stdin)["tools"])))' 2>/dev/null || true)
-want="design_overview get_block get_check get_component get_net list_checks search_docs trace_path"
+want="create_report design_overview get_block get_check get_component get_net get_report get_run list_checks list_findings record_finding run_check run_drc run_erc search_docs trace_path"
 [ "$names" = "$want" ] && ok "tools/list: $names" || bad "tools/list: $names"
 
 # 3. one tools/call per tool; each result must carry the envelope
@@ -47,5 +47,14 @@ call trace_path --tool-arg from=U10 --tool-arg to=J54 --tool-arg via_rails=true
 call search_docs --tool-arg "query=CM5 3.3 V output maximum current"
 call list_checks --tool-arg block=cm5
 call get_check --tool-arg check_id=CM5-09
+# Phase 2 tools (the test-inspector user is hidden from the feed; the ERC/DRC runs are real and run in the background)
+call list_findings --tool-arg source=preloaded
+call run_check --tool-arg check_id=PWR-05
+call get_run --tool-arg run=verify
+call create_report --tool-arg kind=check --tool-arg scope=PWR-05
+call get_report --tool-arg report_id=latest
+call record_finding --tool-arg target=KO-05 --tool-arg verdict=comment "--tool-arg=note=inspector end-to-end test"
+call run_erc
+call run_drc
 
 [ $fail = 0 ] && echo "all MCP inspector checks passed" || { echo "some checks failed"; exit 1; }

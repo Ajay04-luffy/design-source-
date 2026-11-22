@@ -30,7 +30,13 @@ def verified(ingested):
         reopen = verify.finding_id("track_current|F13,J55|USBA1_VBUS")
         s.merge(Finding(id=reopen, source="rule", title="old", severity="high", verdict="FAIL", status="FIXED"))
     first = verify.run(user="test-verify")
-    return first, verify.run(user="system"), reopen  # a non-test user, so the run shows in the feed
+    yield first, verify.run(user="system"), reopen  # a non-test user, so the run shows in the feed
+    from sqlalchemy import delete, update
+    from app.rules.engine import load_checks_map
+    with session() as s:  # leave the shared test DB as ingest left it (other modules count findings and statuses)
+        s.execute(delete(Finding).where(Finding.source == "rule"))
+        auto = [cid for cid, c in load_checks_map().items() if c["method"] == "rules"]
+        s.execute(update(Check).where(Check.id.in_(auto)).values(status="NEEDS-REVIEW"))
 
 
 def test_verify_stores_results_rolls_up_and_keeps_findings(verified, db):
@@ -92,3 +98,12 @@ def test_reports_pdf_sections_and_api(verified):
         assert c.get("/api/reports/..%2F..%2Fetc/pdf").status_code == 404
         assert any(x["id"] == check for x in c.get("/api/reports", params={"kind": "check"}).json())
         assert c.post("/api/reports", json={"kind": "nope"}).status_code == 422
+
+
+def test_get_check_shows_rule_results_after_verify(verified):
+    from app import services
+    from app.core.db import session
+    with session() as s:
+        env = services.get_check(s, "PWR-05", record=False)
+    assert env.data["method"] == "rules" and env.data["rule_results"][0]["rule"] == "hotswap_current_limit"
+    assert "automated by rules" in env.explain_to_user and env.evidence

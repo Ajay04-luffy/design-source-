@@ -1,4 +1,6 @@
 """The read-only design queries behind the MCP tools and the web API. Each returns an Envelope (app.core.evidence)."""
+import json
+import os
 import re
 
 from sqlalchemy import func, select
@@ -6,7 +8,7 @@ from sqlalchemy import func, select
 from app.core import graph as kg
 from app.core.evidence import Envelope, Evidence, cap, doc_note, ev_line, explain, fit, short_title, view_url
 from app.core.models import (Block, Check, CheckResult, Component, DesignVersion, Document, Finding, Net, Pin,
-                             ToolRun)
+                             RuleResult, ToolRun, now)
 from app.core.rag import search
 
 _graphs = {}
@@ -375,19 +377,28 @@ def get_check(s, check_id, user="local", via="mcp", record=True):
     c = s.get(Check, check_id.strip().upper())
     if c is None:
         raise NotFound(f"no check {check_id!r}; IDs look like PWR-01, CM5-09")
+    from app.rules.engine import load_checks_map
+    spec = load_checks_map().get(c.id, {})
     fs = s.scalars(select(Finding).where(Finding.check_id == c.id)).all()
+    ver, results = check_rule_results(s, c.id) if spec.get("method") == "rules" else (None, [])
     pre = search_docs(s, c.text[:300], k=3)  # evidence pre-gathered for the reviewer
-    ev = [e for f in fs for e in finding_evidence(s, f)] + pre.evidence
-    refs = sorted({r for f in fs for r in (f.refs or [])})
-    extra = [f"This check is '{c.type}' (method {c.method}): a person decides it; tools only gather evidence."
-             if c.method == "HUMAN-REVIEW" else
-             f"This check is '{c.type}': no automated rule exists yet (Phase 2), so it stays {c.status}."]
+    ev = rule_ev(results) + [e for f in fs for e in finding_evidence(s, f)] + pre.evidence
+    refs = sorted({r for f in fs for r in (f.refs or [])} | {r for x in results for r in x.refs})[:20]
+    if spec.get("method") == "rules":
+        extra = [f"This check is automated by rules {', '.join(spec['rules'])}: its status is the worst result of the latest "
+                 f"verification run ({ver.id if ver else 'none yet'}); run_check re-runs it now."]
+    elif spec.get("method") == "prototype":
+        extra = [f"This check is '{c.type}': it is measured on the prototype; tools only gather evidence."]
+    else:
+        extra = [f"This check is '{c.type}': a person decides it (HUMAN-REVIEW); tools only gather evidence."]
     if c.status == "BLOCKED":
         extra.append("BLOCKED: required input data is missing (e.g. the fab stackup); don't estimate around it.")
     extra.append("The passages under 'related_passages' were found by search for context; they are not a verdict.")
-    data = {"id": c.id, "chapter": c.chapter, "type": c.type, "method": c.method, "block": c.block_key, "status": c.status,
-            "text": c.text, "findings": [finding_row(s, f) for f in fs], "related_passages": pre.data["hits"]}
-    env = fit(Envelope(verdict=c.status, summary=f"{c.id} ({c.type}): {c.status}" + (f"; {len(fs)} linked findings" if fs else ""),
+    data = {"id": c.id, "chapter": c.chapter, "type": c.type, "method": spec.get("method", "human"), "block": c.block_key,
+            "status": c.status, "text": c.text, **({"rules": spec["rules"], "rule_results": rule_rows(results)} if results else {}),
+            "findings": [finding_row(s, f) for f in fs], "related_passages": pre.data["hits"]}
+    verdict = c.status if c.status != "PASS" or ev else "NEEDS-REVIEW"  # never a PASS the evidence can't show
+    env = fit(Envelope(verdict=verdict, summary=f"{c.id} ({c.type}): {verdict}" + (f"; {len(fs)} linked findings" if fs else ""),
                        data=data, evidence=ev, explain_to_user=explain(ev, extra=extra),
                        view_url=view_url(refs=refs, check=c.id)))
     if record:
@@ -395,3 +406,203 @@ def get_check(s, check_id, user="local", via="mcp", record=True):
                           evidence=[e.model_dump(exclude_none=True) for e in env.evidence], user=user, via=via))
         s.flush()
     return env
+
+
+# ---------------------------------------------------------------- Phase 2: runs, rule checks, reports, review records
+
+def rule_ev(results, limit=8):
+    """Evidence of rule results, worst results first, de-duplicated."""
+    from app.rules.engine import STATUSES
+    out, seen = [], set()
+    for r in sorted(results, key=lambda r: -STATUSES.index(r.status)):
+        for e in r.evidence:  # engine Results hold Evidence, stored RuleResults hold dicts
+            e = e if isinstance(e, Evidence) else Evidence(**e)
+            key = e.model_dump_json()
+            if key not in seen and len(out) < limit:
+                seen.add(key)
+                out.append(e)
+    return out
+
+
+def rule_rows(results):
+    return [{"rule": r.rule_id, "status": r.status, "message": cap(r.message, 220),
+             **({"margin": r.margin} if r.margin is not None else {}),
+             **({"estimates": len(r.estimates)} if r.estimates else {}), **({"fix": cap(r.fix, 160)} if r.fix else {})}
+            for r in results]
+
+
+def check_rule_results(s, check_id):
+    """The latest verify run's results for one check (empty if none)."""
+    ver = latest_run(s, "verify")
+    if not ver:
+        return None, []
+    return ver, s.scalars(select(RuleResult).where(RuleResult.run_id == ver.id, RuleResult.check_ids.contains([check_id]))).all()
+
+
+def run_check(s, check_id, user="local", via="mcp"):
+    """Run the rules mapped to one check now (on the ingested KiCad sources); human checks return their evidence."""
+    from app import verify
+    from app.core.db import DATA_DIR
+    from app.ingest.model import build_model
+    from app.kicad_runs import new_run_id
+    from app.rules import engine
+    c = s.get(Check, check_id.strip().upper())
+    if c is None:
+        raise NotFound(f"no check {check_id!r}; IDs look like PWR-01, CM5-09")
+    spec = engine.load_checks_map().get(c.id, {})
+    if spec.get("method") != "rules":
+        return get_check(s, c.id, user=user, via=via, record=True)
+    v = active_version(s)
+    rid, root = new_run_id("check"), os.path.join(DATA_DIR, "design", v.id)
+    run = ToolRun(id=rid, kind="check", version_id=v.id, tool_version="app.rules", args=[c.id], status="running", user=user,
+                  started_at=now())
+    s.add(run)
+    s.flush()
+    erc = latest_run(s, "erc")
+    with open(os.path.join(root, "docs/schematic-reference/schematic-reference.json"), encoding="utf-8") as f:
+        ref = json.load(f)
+    ctx = engine.Context(model=build_model(root), ref=ref, run_id=rid, root=root, session=s,
+                         erc={**erc.summary, "run_id": erc.id} if erc and "all_checks" in (erc.summary or {}) else None)
+    results = [r for r in engine.run(ctx, engine.load_rules(only=set(spec["rules"]))) if c.id in r.check_ids]
+    for x in results:
+        s.add(RuleResult(run_id=rid, rule_id=x.rule_id, check_ids=x.check_ids, status=x.status, message=x.message, refs=x.refs,
+                         nets=x.nets, locations=x.locations, evidence=[e.model_dump(exclude_none=True) for e in x.evidence],
+                         estimates=x.estimates, margin=x.margin, fix=x.fix, detail=x.detail, fingerprint=x.fingerprint[:300]))
+    c.status = verify.check_status(c.id, spec, results)
+    counts = {st: n for st in engine.STATUSES if (n := sum(1 for r in results if r.status == st))}
+    run.status, run.finished_at, run.summary = "done", now(), {"check": c.id, "status": c.status, "by_status": counts}
+    ev = rule_ev(results)
+    env = fit(Envelope(
+        verdict=c.status, summary=f"{c.id}: {c.status} from {len(results)} rule result(s) ({', '.join(f'{n} {k}' for k, n in counts.items())}); run {rid}",
+        data={"id": c.id, "type": c.type, "text": c.text, "rules": spec["rules"], "run_id": rid, "results": rule_rows(results)},
+        evidence=ev, view_url=view_url(refs=sorted({r for x in results for r in x.refs})[:20], check=c.id),
+        explain_to_user=explain(ev, extra=["The check status is the worst of its rule results; quote each result with its run_id.",
+                                           "Results that depend on an estimate are NEEDS-REVIEW unless the margin is at least 30 %."])))
+    s.add(CheckResult(check_id=c.id, verdict=env.verdict, summary=env.summary,
+                      evidence=[e.model_dump(exclude_none=True) for e in env.evidence], user=user, via=via))
+    return env
+
+
+def run_tool(s, kind, user="local"):
+    from app.worker import enqueue_once
+    job = enqueue_once(s, kind, user=user)
+    msg = (f"{kind.upper()} queued (job {job}); call get_run('{kind}') in a minute or two for the result" if job else
+           f"a {kind.upper()} run is already queued or running; call get_run('{kind}') for its result")
+    return Envelope(verdict="INFO", summary=msg, data={"kind": kind, "job": job, "queued": bool(job)},
+                    explain_to_user=explain([], extra=["This only starts a run: no result yet. Don't report a verdict until get_run returns one."]),
+                    view_url=view_url())
+
+
+def get_run(s, run):
+    """One run by id, or the latest run of a kind (erc, drc, verify, check)."""
+    from app.core.models import Job
+    r = s.get(ToolRun, run) if "-" in run else s.scalar(select(ToolRun).where(ToolRun.kind == run.lower()).order_by(ToolRun.created_at.desc()).limit(1))
+    if r is None:
+        waiting = "-" not in run and s.scalar(select(Job).where(Job.kind == run.lower(), Job.status.in_(["queued", "running"])).limit(1))
+        if waiting:
+            return Envelope(verdict="INFO", summary=f"{run.upper()} job {waiting.id} is {waiting.status}; try again shortly",
+                            data={"job": waiting.id, "status": waiting.status}, explain_to_user=explain([]), view_url=view_url())
+        raise NotFound(f"no run {run!r}; give a run id or one of erc, drc, verify, check")
+    if r.status != "done":
+        return Envelope(verdict="INFO", summary=f"run {r.id} ({r.kind}) is {r.status}",
+                        data={"run_id": r.id, "kind": r.kind, "status": r.status, **({"error": r.summary} if r.status == "error" else {})},
+                        explain_to_user=explain([], extra=["The run has no result yet (or failed): report no verdict from it."]), view_url=view_url())
+    ev = [Evidence(label="TOOL-VERIFIED", tool=r.kind, run_id=r.id, excerpt=cap(run_line(r.kind, r) if r.kind in ("erc", "drc", "verify") else json.dumps(r.summary)))]
+    if r.kind in ("erc", "drc"):
+        data = run_view(r)
+    elif r.kind == "verify":
+        sm = r.summary
+        data = {"run_id": r.id, "by_status": sm["by_status"], "checks": sm["checks"], "failing_subjects": sm["findings"],
+                "fixed": sm["fixed"], "report": sm.get("report"), "by_rule": sm["by_rule"]}
+    else:
+        data = {"run_id": r.id, "kind": r.kind, **(r.summary or {}),
+                "results": rule_rows(s.scalars(select(RuleResult).where(RuleResult.run_id == r.id)).all())}
+    verdict = run_verdict(r.summary) if r.kind in ("erc", "drc", "verify") else (r.summary or {}).get("status", "INFO")
+    if verdict not in ("PASS", "FAIL", "NEEDS-REVIEW", "BLOCKED", "INFO"):
+        verdict = "INFO"
+    return fit(Envelope(verdict=verdict, summary=f"{r.kind} run {r.id} ({r.finished_at:%Y-%m-%d %H:%M} UTC): " + ev[0].excerpt,
+                        data=data, evidence=ev, explain_to_user=explain(ev), view_url=view_url()))
+
+
+def report_url(rid):
+    return f"{os.environ.get('PUBLIC_BASE_URL', 'http://127.0.0.1:8080').rstrip('/')}/api/reports/{rid}/pdf"
+
+
+def get_report(s, report_id):
+    from app.core.models import Report
+    rep = (s.scalar(select(Report).order_by(Report.created_at.desc()).limit(1)) if report_id == "latest" else s.get(Report, report_id))
+    if rep is None:
+        raise NotFound(f"no report {report_id!r}; use 'latest' or an id like rep-20261122-030050-f6a8")
+    ver = rep.run_ids.get("verify") and s.get(ToolRun, rep.run_ids["verify"])
+    ev = [Evidence(label="TOOL-VERIFIED", tool="verify", run_id=ver.id, excerpt=cap(run_line("verify", ver)))] if ver and ver.status == "done" else []
+    counts = rep.summary.get("counts") or {}
+    return Envelope(verdict="INFO", summary=f"{rep.summary.get('title')}: report {rep.id} by {rep.created_by}; "
+                    + (", ".join(f"{n} {k}" for k, n in counts.items() if n) or "no rule results"),
+                    data={"id": rep.id, "kind": rep.kind, "scope": rep.scope, "created_at": rep.created_at, "created_by": rep.created_by,
+                          "counts": counts, "run_ids": rep.run_ids, "pdf_url": report_url(rep.id)},
+                    evidence=ev, view_url=view_url(),
+                    explain_to_user=explain(ev, extra=["Give the user pdf_url: the PDF opens in the review app (login required). "
+                                                       "This result is a summary; the PDF holds the full evidence."]))
+
+
+def create_report(s, kind, scope=None, user="local"):
+    from app import report
+    try:
+        rid = report.create(s, kind, scope, user=user)
+    except ValueError as e:
+        raise NotFound(str(e))
+    return get_report(s, rid)
+
+
+def review_target(s, target):
+    """'finding:KO-03' | 'check_result:12' | 'tool_run:<id>' | a bare finding id -> (target, object) or NotFound."""
+    from app.core.models import ToolRun as TR
+    kind, _, key = target.partition(":")
+    if not key:
+        kind, key = "finding", target
+    obj = {"finding": lambda: s.get(Finding, key), "check_result": lambda: key.isdigit() and s.get(CheckResult, int(key)),
+           "tool_run": lambda: s.get(TR, key)}.get(kind, lambda: None)()
+    if not obj:
+        raise NotFound(f"unknown review target {target!r}; use finding:<id>, check_result:<n> or tool_run:<run id>")
+    return f"{kind}:{key}", obj
+
+
+def record_finding(s, target, verdict, note=None, user="local"):
+    """Append-only review record, attributed to the caller. Never changes a tool verdict or a finding's status."""
+    from app.core.models import ReviewAction
+    tgt, obj = review_target(s, target)
+    note = (note or "").strip()[:2000] or None
+    if verdict not in ("accept", "reject", "comment") or (verdict == "comment" and not note):
+        raise NotFound("verdict must be accept, reject or comment (a comment needs a note)")
+    if tgt.startswith("finding:") and obj.severity == "info" and verdict != "comment":
+        raise NotFound("ingest notes are informational: comment only")
+    s.add(ReviewAction(target=tgt, user=user, action=verdict, comment=note))
+    s.flush()
+    n = s.scalar(select(func.count()).select_from(ReviewAction).where(ReviewAction.target == tgt))
+    return Envelope(verdict="INFO", summary=f"recorded {verdict} by {user} on {tgt} ({n} review record(s) on it)",
+                    data={"target": tgt, "action": verdict, "note": note, "user": user, "records": n},
+                    view_url=view_url(finding=tgt.split(":", 1)[1]) if tgt.startswith("finding:") else view_url(),
+                    explain_to_user=explain([], extra=["This records the reviewer's decision in the review app. It does not "
+                                                       "change any tool verdict or finding status; say so if asked."]))
+
+
+def list_findings(s, status=None, source=None, verdict=None, check_id=None, text=None, page=1, page_size=20):
+    q = select(Finding).where(Finding.status != "SUPERSEDED")
+    for col, val in ((Finding.status, status), (Finding.source, source), (Finding.verdict, verdict), (Finding.check_id, check_id)):
+        if val:
+            q = q.where(col == val.upper() if col is not Finding.source else col == val.lower())
+    if text:
+        q = q.where(Finding.title.ilike(f"%{text}%"))
+    rows = s.scalars(q.order_by(Finding.source, Finding.id)).all()
+    total, page = len(rows), max(1, page)
+    out = []
+    for f in rows[(page - 1) * page_size: page * page_size]:
+        fe = finding_evidence(s, f)
+        out.append({"id": f.id, "verdict": f.verdict, "severity": f.severity, "status": f.status, "source": f.source,
+                    **({"check_id": f.check_id} if f.check_id else {}), "short_title": short_title(f.title),
+                    "evidence": ev_line(fe[0]) if fe else "none", "view_url": finding_view_url(f)})
+    return fit(Envelope(verdict="INFO", summary=f"{total} findings match; page {page} of {max(1, -(-total // page_size))}",
+                        data={"total": total, "page": page, "findings": out}, view_url=view_url(),
+                        explain_to_user=explain([], extra=["Each row's evidence line is its strongest backing; open a finding's "
+                                                           "view_url or get_check for the full evidence. FIXED means a later "
+                                                           "verification run no longer finds it."])))
