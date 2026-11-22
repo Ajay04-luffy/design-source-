@@ -203,7 +203,8 @@ def test_get_component_exact_datasheet(tools_db):
     env = call("get_component", {"refdes": "u10"})
     d = env.data
     assert d["ref"] == "U10" and d["block"] == "power"
-    assert {"pin": "3", "name": "VIN", "type": d["pins"][2]["type"], "net": "V3IN"} in d["pins"]
+    assert {"pin": "3", "name": "VIN", "type": "power_in", "net": "V3IN"} in d["pins"]
+    assert [p["pin"] for p in d["pins"]] == [str(i) for i in range(1, 9)]  # natural pin order
     assert d["datasheets"][0]["match"] == "exact" and d["datasheets"][0]["text_status"] == "ok"
 
 

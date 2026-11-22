@@ -15,6 +15,7 @@ from app.core.db import DATA_DIR, DESIGN_SOURCE, init_db, session
 from app.core.models import (Block, Check, Component, DesignVersion, Finding, Net, Pin, Sheet, ToolRun)
 from app.ingest import validate as val
 from app.ingest.blocks import build_blocks, is_rail
+from app.ingest.model import build_model
 
 SEED = os.path.join(os.path.dirname(os.path.dirname(__file__)), "seed", "known_findings.yaml")
 KEY_FILES = ["hw/mainboard/mainboard.net", "hw/v2/mainboard.kicad_pcb", "hw/v2/mainboard.kicad_dru",
@@ -53,7 +54,8 @@ def ingest(src=DESIGN_SOURCE, with_docs=False):
     ref = load_json(dst, "docs/schematic-reference/schematic-reference.json")
     partlist = {p["ref"]: p for p in load_json(dst, "hw/mainboard/partlist.json")}
     findings, facts = val.validate(dst, ref, partlist, load_json(dst, "hw/mainboard/netlist.json"))
-    blocks, part_block = build_blocks(ref)
+    model = build_model(dst)  # the KiCad sources are the truth; the reference JSON only enriches
+    blocks, part_block = build_blocks(ref, model)
 
     started = datetime.now(timezone.utc)
     with session() as s:
@@ -75,26 +77,31 @@ def ingest(src=DESIGN_SOURCE, with_docs=False):
             s.add(Sheet(version_id=vid, number=sh["number"], name=sh["name"], file=sh["file"], block_key=sheet_block.get(stem)))
 
         comps, pins = [], []
-        for r, p in ref["parts"].items():
+        for r, p in model.parts.items():
+            rp = ref["parts"].get(r, {})
+            fp = model.footprints.get(r)
             comps.append({"ref": r, "block_key": part_block.get(r)})
             s.add(Component(version_id=vid, ref=r, value=p["value"], footprint=p["footprint"], sheet=p["sheet"],
-                            block_key=part_block.get(r), mpn=p.get("mpn") or None, manufacturer=p.get("manufacturer") or None,
-                            lcsc=p.get("lcsc") or None, description=p.get("description"), role=p.get("role"),
-                            sourcing=p.get("sourcing"), on_pcb=True, pcb=p.get("board")))
-            for pin in p.get("pins") or []:
-                pad = pin.get("pad") or {}
-                pins.append({"ref": r, "pin": pin["pin"], "name": pin["name"], "type": pin["type"], "net": pin["net"],
-                             "x": pad.get("x"), "y": pad.get("y")})
-        for r in facts["pcb_only"]:  # H1-H8 mounting holes: on the board, not in the schematic
-            s.add(Component(version_id=vid, ref=r, value="mounting hole", footprint="", sheet="", on_pcb=True))
+                            block_key=part_block.get(r), mpn=p["fields"].get("MPN") or rp.get("mpn") or None,
+                            manufacturer=rp.get("manufacturer") or None, lcsc=p["fields"].get("LCSC") or None,
+                            description=rp.get("description"), role=rp.get("role"), sourcing=rp.get("sourcing"),
+                            on_pcb=fp is not None,
+                            pcb=fp and {"x": fp["x"], "y": fp["y"], "rotation_deg": fp["rot"], "side": fp["side"]}))
+        for p in model.pins:
+            pad = model.pads.get(f"{p['ref']}.{p['pin']}") or {}
+            pins.append({**p, "x": pad.get("x"), "y": pad.get("y")})
+        for r in sorted(set(model.footprints) - set(model.parts)):  # H1-H8: on the board, not in the schematic
+            s.add(Component(version_id=vid, ref=r, value=model.footprints[r]["value"] or "", footprint=model.footprints[r]["footprint"],
+                            sheet="", on_pcb=True))
         s.add_all(Pin(version_id=vid, **p) for p in pins)
 
         nets = []
-        for name, n in ref["nets"].items():
-            rail = is_rail(name, n.get("class"))
+        for name, n in model.nets.items():
+            rn = ref["nets"].get(name, {})
+            rail = is_rail(name, n["cls"])
             nets.append({"name": name, "is_rail": rail})
-            s.add(Net(version_id=vid, name=name, cls=n.get("class"), is_rail=rail, pin_count=n["pin_count"],
-                      extra={k: n.get(k) for k in ("current_rule", "differential_pair", "mcu", "supply_net")}))
+            s.add(Net(version_id=vid, name=name, cls=n["cls"], is_rail=rail, pin_count=len(n["nodes"]),
+                      extra={k: rn.get(k) for k in ("current_rule", "differential_pair", "mcu", "supply_net")}))
         for blk in blocks:
             s.add(Block(version_id=vid, **blk))
 

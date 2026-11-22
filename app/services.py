@@ -226,7 +226,8 @@ def get_component(s, refdes):
     c = s.scalar(select(Component).where(Component.version_id == v.id, Component.ref == ref))
     if c is None:
         raise NotFound(f"no part {refdes!r} in design version {v.id}")
-    pins = s.scalars(select(Pin).where(Pin.version_id == v.id, Pin.ref == ref).order_by(Pin.id)).all()
+    pins = sorted(s.scalars(select(Pin).where(Pin.version_id == v.id, Pin.ref == ref)).all(),
+                  key=lambda p: [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", p.pin)])  # 1, 2, …, 10, A1
     docs = docs_for(s, ref)
     notes = [n for n in (doc_note(d.text_status, d.mpn, d.refs) for d in docs) if n]
     if not docs and c.on_pcb and c.sheet and not ref.startswith(("R", "C", "TP", "H")):

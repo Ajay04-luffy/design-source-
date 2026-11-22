@@ -123,3 +123,19 @@ def test_seed_index_and_lock_excerpts_hold():
     assert row["U2"]["status"] == "USER_REVIEW" and "NOT yet compared" in row["U2"]["evidence_url"]
     assert "2*7P" in row["J4"]["mpn"] and "2×5 pin" in row["J4"]["mpn"] and "2x07" in row["J4"]["function"]
     assert sum(r["lifecycle"] == "unknown" for r in lock) == 6
+
+
+def test_model_from_kicad_sources_matches_reference():
+    """Phase 2: the rules' model comes from a fresh kicad-cli netlist export + the board, and must equal Phase 1."""
+    import math
+    from app.ingest.model import build_model
+    m = build_model(SRC)
+    assert len(m.parts) == 1179 and len(m.pins) == 3914 and sum(len(n["nodes"]) >= 2 for n in m.nets.values()) == 802
+    old = {(r, x["pin"]): (x["net"], x["name"], x["type"]) for r, p in REF["parts"].items() for x in p["pins"]}
+    new = {(p["ref"], p["pin"]): (p["net"], p["name"], p["type"]) for p in m.pins}
+    assert old == new
+    worst = max(math.hypot(x["pad"]["x"] - m.pads[f"{r}.{x['pin']}"]["x"], x["pad"]["y"] - m.pads[f"{r}.{x['pin']}"]["y"])
+                for r, p in REF["parts"].items() for x in p["pins"] if x.get("pad"))
+    assert worst < 0.01  # mm; footprint rotation applied correctly
+    assert len(m.tracks) > 30000 and len(m.vias) > 4000 and m.has_stackup is False
+    assert {t["layer"] for t in m.tracks} >= {"F.Cu", "B.Cu", "In2.Cu", "In3.Cu"}
