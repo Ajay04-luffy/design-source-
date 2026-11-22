@@ -35,6 +35,29 @@ def run(netlist, files=None, ngbehavior=None, timeout=600, keep_dir=None):
             log = p.stdout + p.stderr
         except subprocess.TimeoutExpired:
             return {"meas": {}, "log": f"timeout after {timeout} s", "ok": False}
+        vectors = read_wrdata(os.path.join(d, "vectors.txt")) if os.path.exists(os.path.join(d, "vectors.txt")) else None
     meas = {k.lower(): float(v) for k, v in MEAS.findall(log)}
     fatal = re.search(r"(?im)^(error|fatal).*$|simulation interrupted|timestep too small", log)
-    return {"meas": meas, "log": log[-3000:], "ok": not fatal}
+    return {"meas": meas, "log": log[-3000:], "ok": not fatal, "vectors": vectors}
+
+
+def read_wrdata(path):
+    """ngspice `wrdata vectors.txt a b c` writes pairs (x a x b x c) per line -> {"x": [...], "1": [...], ...}."""
+    cols = None
+    with open(path) as f:
+        for line in f:
+            vals = line.split()
+            if not vals:
+                continue
+            nums = [float(v) for v in vals]
+            if cols is None:
+                cols = [[] for _ in range(len(nums) // 2 + 1)]
+            cols[0].append(nums[0])
+            for k in range(1, len(nums) // 2 + 1):
+                cols[k].append(nums[2 * k - 1])
+    return {"x": cols[0], **{str(k): cols[k] for k in range(1, len(cols))}} if cols else {"x": []}
+
+
+def control(analysis, vectors, extra=""):
+    """A .control block: run the analysis, write the vectors (wrdata) for measurement and plotting."""
+    return f".control\n{analysis}\nwrdata vectors.txt {' '.join(vectors)}\n{extra}\n.endc\n.end\n"
