@@ -43,6 +43,10 @@ def measure_one(meas, xs, ys):
         return measure.final(xs, ys)
     if meas.fn in ("average", "maximum", "minimum"):
         return getattr(measure, meas.fn)(xs, ys, a.get("t0"), a.get("t1"))
+    if meas.fn == "integral":
+        return measure.integral(xs, ys, a.get("t0"), a.get("t1"))
+    if meas.fn == "duration_above":
+        return measure.duration_above(xs, ys, a["level"], a.get("t0"), a.get("t1"))
     if meas.fn == "crossing":
         return measure.crossing(xs, ys, a["level"], a.get("rising", True), a.get("start"))
     if meas.fn == "rise_time":

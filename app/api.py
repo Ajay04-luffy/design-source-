@@ -357,6 +357,17 @@ def report_pdf(rid: str, u=Depends(user)):
     return FileResponse(p, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{os.path.basename(rid)}.pdf"'})
 
 
+@app.get("/api/runs/{rid}/plot/{name}")
+def run_plot(rid: str, name: str, u=Depends(user)):
+    """A plot a run saved (e.g. the KO-18 FET power profile), login required."""
+    if not re.fullmatch(r"[a-z0-9-]{8,64}", rid) or not re.fullmatch(r"[a-z0-9_]{1,40}\.png", name):
+        raise HTTPException(404, "no such plot")
+    p = os.path.join(DATA_DIR, "runs", rid, name)
+    if not os.path.exists(p):
+        raise HTTPException(404, "no such plot")
+    return FileResponse(p, media_type="image/png")
+
+
 @app.post("/api/runs/{kind}")
 def start_run(kind: str, u=Depends(user), s=Depends(db)):
     if kind not in ("erc", "drc", "verify"):

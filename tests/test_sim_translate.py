@@ -96,3 +96,31 @@ def test_behavioral_hot_swap_into_a_short_faults_after_ct_x_4v_over_27ua():
     t, lim, vcs, tmr = r["vectors"]["x"], r["vectors"]["1"], r["vectors"]["2"], r["vectors"]["3"]
     start = next(t[k] for k in range(len(t)) if vcs[k] > lim[k] - 1e-3 and vcs[k] > 1e-3)
     assert measure.crossing(t, tmr, 3.9) - start == pytest.approx(10e-9 * 3.9 / 27e-6, rel=0.1)
+
+
+def test_reduced_bench_partial_crosscheck_agrees_within_15_percent(ingested):
+    from app.core.db import session
+    from app.core.models import ToolRun
+    from app.sim import hotswap
+    if models.model_text("TPS2493_TR")[0] is None:
+        pytest.skip("vendor TPS2493 not fetched/translated")
+    rid = hotswap.reduced_crosscheck("short", ["p_fet_peak"], user="test-sim")
+    with session() as s:
+        sm = s.get(ToolRun, rid).summary
+    assert sm["status"].startswith("partial cross-check") and "supporting evidence only" in sm["status"]
+    assert sm["comparison"]["p_fet_peak"]["agree"] and sm["deciding_model"] == "TPS2493_BEH"
+
+
+def test_run_plot_endpoint_needs_login_and_a_clean_name(ingested):
+    from fastapi.testclient import TestClient
+    from app import auth
+    from app.api import app
+    from app.core.db import session
+    with session() as s:
+        auth.set_password(s, "prof", "a long enough password")
+    with TestClient(app, base_url="https://testserver") as c:
+        assert c.get("/api/runs/sim-20261122-183247-fb82/plot/fet_power.png").status_code == 401
+        c.post("/api/login", json={"name": "prof", "password": "a long enough password"}, headers={"cf-connecting-ip": "192.0.2.70"})
+        for bad in ("/api/runs/..%2F..%2Fetc/plot/x.png", "/api/runs/sim-20261122-183247-fb82/plot/..%2Fvectors.json",
+                    "/api/runs/sim-20261122-183247-fb82/plot/vectors.json"):
+            assert c.get(bad).status_code == 404, bad

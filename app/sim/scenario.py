@@ -30,7 +30,8 @@ class Probe(BaseModel):
 
 class Measurement(BaseModel):
     name: str = Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")
-    fn: Literal["final", "average", "maximum", "minimum", "crossing", "rise_time", "settling", "corner", "phase_margin"]
+    fn: Literal["final", "average", "maximum", "minimum", "crossing", "rise_time", "settling", "corner", "phase_margin",
+                "integral", "duration_above"]
     probe: Probe
     args: dict = Field(default_factory=dict)  # e.g. {"t0": 1e-3, "t1": 2e-3}, {"level": 3.0}, {"low": 0, "high": 12}
 

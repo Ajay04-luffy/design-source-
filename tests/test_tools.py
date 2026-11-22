@@ -130,8 +130,8 @@ def test_overview_erc_drc_breakdown(tools_db):  # 2
 def test_overview_findings_evidence_and_split(tools_db):  # 3
     env = call("design_overview")
     d = env.data
-    assert len(d["open_findings"]) == 17 and len(d["notes"]) == 4  # KO-01..KO-17
-    assert "17 open findings + 4 notes" in env.summary
+    assert len(d["open_findings"]) == 18 and len(d["notes"]) == 4  # KO-01..KO-18
+    assert "18 open findings + 4 notes" in env.summary
     ev = {f["id"]: f["evidence"] for f in d["open_findings"]}
     assert ev["KO-03"] == "DATASHEET-CITED hw/ref/cm5-datasheet.pdf p. 20 (exact match)"
     assert ev["KO-01"] == "TOOL-VERIFIED drc drc-test"
@@ -351,9 +351,9 @@ def test_record_finding_append_only_and_attributed(tools_db, db):
 
 def test_list_findings_filters_and_pages(tools_db):
     d = call("list_findings", {"source": "preloaded"}).data
-    assert d["total"] == 17 and all(f["source"] == "preloaded" for f in d["findings"])
+    assert d["total"] == 18 and all(f["source"] == "preloaded" for f in d["findings"])
     assert call("list_findings", {"check_id": "CM5-09"}).data["findings"][0]["id"] == "KO-03"
-    p2 = call("list_findings", {"source": "preloaded", "page": 2}).data  # 20 per page: 17 fit on page 1
-    assert p2["total"] == 17 and p2["page"] == 2 and p2["findings"] == []
+    p2 = call("list_findings", {"source": "preloaded", "page": 2}).data  # 20 per page: 18 fit on page 1
+    assert p2["total"] == 18 and p2["page"] == 2 and p2["findings"] == []
     ko17 = call("list_findings", {"check_id": "PWR-05"}).data["findings"]
     assert [f["id"] for f in ko17] == ["KO-17"] and ko17[0]["verdict"] == "NEEDS-REVIEW"

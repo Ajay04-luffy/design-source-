@@ -159,3 +159,17 @@
     - {label: DATASHEET-CITED, file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VPROG = 4 V; VSENSE = VOUT 45 50 55"}
     - {label: DATASHEET-CITED, file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "Reference voltage 0 ≤ IVREF ≤ 1 mA 3.9 4 4.1"}
     - {label: TOOL-VERIFIED, tool: ingest, excerpt: "netlist: U2.3 PROG on HSI_PROG: R7 100k to HSI_REF (U2.2 VREF), R8 12.4k to GND; U4.3 PROG on HSM_PROG: R23 100k to HSM_REF (U4.2 VREF), R24 12.4k to GND -> VPROG = 3.9-4.1 V x 12.4/112.4 = 0.43-0.45 V"}
+- id: KO-18
+  check_id: PWR-07
+  title: "Start-up into a short (estimate): the hot-swap gate creeps through C5/C18 for about 17 ms while Q3/Q6 dissipate up to about 83 W before the timer runs; compare with the IPB033N10N5LF SOA (also PWR-09)"
+  severity: high
+  verdict: NEEDS-REVIEW
+  refs: [U2, U4, Q3, Q6, C5, C18]
+  nets: [HSI_CG, HSM_CG, HSI_TMR, HSM_TMR]
+  note: "ESTIMATE (behavioral TPS2493 validated on 3 cited figures; weakly validated IPB033N10N5LF model; the syntax-translated vendor TPS2493 could not run on the board circuit, and agreed within 1 % on a reduced bench). Into a 1 ohm short: U2/Q3 at 24 V: peak 83.2 W, 1.01 J, above 1 W for 22.9 ms, timer fault at 38.9 ms (the timer runs only in the last 1.44 ms, once the power limit regulates). U4/Q6 at 52 V (VMOT's highest operating input, OV trip about 52.5 V): peak 74.3 W, 0.34 J, above 1 W for 8.1 ms, fault at 23.3 ms. Reviewer: compare these pulses with the SOA curve, Diagram 3 on p.6 of the IPB033N10N5LF datasheet. Plots: /api/runs/sim-20261122-183247-fb82/plot/fet_power.png and /api/runs/sim-20261122-183252-3324/plot/fet_power.png"
+  evidence:
+    - {label: TOOL-VERIFIED, tool: sim, run_id: sim-20261122-183247-fb82, excerpt: "U2/Q3 into a 1 ohm short at 24 V (behavioral TPS2493): FET peak 83.2 W, energy 1.01 J, above 1 W for 22.9 ms, timer fault at 38.9 ms"}
+    - {label: TOOL-VERIFIED, tool: sim, run_id: sim-20261122-183252-3324, excerpt: "U4/Q6 into a 1 ohm short at 52 V (behavioral TPS2493): FET peak 74.3 W, energy 0.34 J, above 1 W for 8.1 ms, timer fault at 23.3 ms"}
+    - {label: TOOL-VERIFIED, tool: xcheck, run_id: xcheck-20261122-183222-3301, excerpt: "board circuit: the syntax-translated vendor TPS2493 could not run (timestep too small at enable); behavioral model decides (estimate)"}
+    - {label: TOOL-VERIFIED, tool: xcheck, run_id: xcheck-20261122-183229-85a6, excerpt: "reduced bench (TI IRF540NS, 10 uF, 1 ohm): power-limit peak vendor 82.9 W vs behavioral 83.75 W (1.0 %): supporting evidence only"}
+    - {label: DATASHEET-CITED, file: docs/datasheets/Q3_IPB033N10N5LF_C536498.pdf, page: 6, match: exact, excerpt: "Diagram3:Safeoperatingarea"}

@@ -31,6 +31,18 @@ def minimum(x, y, t0=None, t1=None):
     return min(window(x, y, t0, t1)[1])
 
 
+def integral(x, y, t0=None, t1=None):
+    """Trapezoid integral, e.g. energy from power."""
+    x, y = window(x, y, t0, t1)
+    return sum((x[i + 1] - x[i]) * (y[i] + y[i + 1]) / 2 for i in range(len(x) - 1))
+
+
+def duration_above(x, y, level, t0=None, t1=None):
+    """Total time y spends above `level`."""
+    x, y = window(x, y, t0, t1)
+    return sum(x[i + 1] - x[i] for i in range(len(x) - 1) if (y[i] + y[i + 1]) / 2 > level)
+
+
 def crossing(x, y, level, rising=True, start=None):
     """First x where y crosses `level` (linear interpolation), or None."""
     for i in range(len(x) - 1):
