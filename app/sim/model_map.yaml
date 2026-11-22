@@ -365,3 +365,159 @@ BZT52C12:
       print ir_ua
       .endc
       .end
+
+TL431:
+  kind: behavioral
+  label: "behavioral model (estimate)"
+  match: TL431
+  subckt: TL431_BEH
+  pins: {K: K, A: A, REF: REF}
+  # Shunt regulator: cathode current (V(REF,A) - Vref) / |zKA| above Vref; no current below. TL431AI table (p.9).
+  # Validation is WEAK: the reference figure is the fitted parameter itself.
+  params:
+    vref: {value: 2.495, cite: {file: docs/datasheets/U5_TL431AIDBZR_C23892.pdf, page: 9, match: exact, excerpt: "Reference voltage Figure 1 VKA = Vref, IKA = 10 mA 2470 2495 2520 mV"}}
+    zka: {value: 0.2, cite: {file: docs/datasheets/U5_TL431AIDBZR_C23892.pdf, page: 9, match: exact, excerpt: "|zKA| Dynamic impedance Figure 1 VKA = Vref, f ≤ 1 kHz, IKA = 1 mA to 100 mA 0.2 0.5"}}
+  template: |
+    .subckt TL431_BEH K A REF
+    BK K A I = max(0, (V(REF,A) - {vref}) / {zka})
+    RREF REF A 1g
+    .ends
+  validation:
+    figure: "Vref at VKA = Vref, IKA = 10 mA (weak: Vref is the fitted parameter)"
+    cite: {file: docs/datasheets/U5_TL431AIDBZR_C23892.pdf, page: 9, match: exact, excerpt: "Reference voltage Figure 1 VKA = Vref, IKA = 10 mA 2470 2495 2520 mV"}
+    measure: vref_mv
+    accept: [2470, 2520]
+    tolerance: "TL431AI min-max, 2470-2520 mV"
+    bench_notes: "10 mA into the cathode, REF tied to the cathode"
+    bench: |
+      * TL431 reference
+      .include {lib}
+      IK 0 K 10m
+      XU K 0 K TL431_BEH
+      .op
+      .control
+      run
+      let vref_mv = v(k) * 1000
+      print vref_mv
+      .endc
+      .end
+
+LM393:
+  kind: behavioral
+  label: "behavioral model (estimate)"
+  match: LM393
+  subckt: LM393_BEH
+  pins: {OUTA: "1", INAM: "2", INAP: "3", GND: "4", INBP: "5", INBM: "6", OUTB: "7", VCC: "8"}
+  # Dual open-collector comparator: an output sinks (up to the typical sink current, through the saturation resistance
+  # from the typical VOL at 4 mA) when its - input is above its + input; 1 mV transition. Input offset (5 mV max) is
+  # not modelled (worst case: Phase 3 calculator). Validation is WEAK (VOL is the fitted figure).
+  params:
+    ron: {value: 37.5, note: "150 mV / 4 mA", cite: {file: docs/datasheets/U6_LM393DR2G_C7955.pdf, page: 3, match: exact, excerpt: "ISink ≤ 4.0 mA, TA = 25°C − 150 400"}}
+    isink: {value: 16.0e-3, cite: {file: docs/datasheets/U6_LM393DR2G_C7955.pdf, page: 3, match: exact, excerpt: "Output Sink Current ISink 6.0 16"}}
+  template: |
+    .subckt LM393_BEH OUTA INAM INAP GND INBP INBM OUTB VCC
+    BA OUTA GND I = (V(VCC,GND) > 2) * min({isink}, max(V(OUTA,GND), 0) / {ron}) * 0.5 * (1 + tanh((V(INAM,GND) - V(INAP,GND)) / 1e-3))
+    BB OUTB GND I = (V(VCC,GND) > 2) * min({isink}, max(V(OUTB,GND), 0) / {ron}) * 0.5 * (1 + tanh((V(INBM,GND) - V(INBP,GND)) / 1e-3))
+    RIA INAP GND 1g
+    RIB INAM GND 1g
+    RIC INBP GND 1g
+    RID INBM GND 1g
+    .ends
+  validation:
+    figure: "output saturation voltage at 4 mA sink (weak: the fitted figure; max 400 mV)"
+    cite: {file: docs/datasheets/U6_LM393DR2G_C7955.pdf, page: 3, match: exact, excerpt: "ISink ≤ 4.0 mA, TA = 25°C − 150 400"}
+    measure: vol_mv
+    accept: [0, 400]
+    tolerance: "at most the 400 mV maximum"
+    bench_notes: "VCC 5 V, input A low (- above +), 4 mA forced into output A"
+    bench: |
+      * LM393 output low
+      .include {lib}
+      VCC VCC 0 5
+      VM INM 0 1
+      VP INP 0 0
+      IO 0 OUT 4m
+      XU OUT INM INP 0 0 0 OUTB VCC LM393_BEH
+      RB OUTB 0 1meg
+      .op
+      .control
+      run
+      let vol_mv = v(out) * 1000
+      print vol_mv
+      .endc
+      .end
+
+MMBTA06:
+  kind: behavioral
+  label: "behavioral model (estimate)"
+  match: MMBTA06
+  subckt: MMBTA06_BEH
+  pins: {C: C, B: B, E: E}
+  # Gummel-Poon basics: BF from the cited minimum hFE (conservative); IS generic (not cited: no typical VBE given).
+  # Validation is WEAK (a maximum-only figure).
+  params:
+    bf: {value: 100, cite: {file: docs/datasheets/Q7_MMBTA06LT1G_C77760.pdf, page: 2, match: exact, excerpt: "DC Current Gain hFE − (IC = 10 mAdc, VCE = 1.0 Vdc) 100"}}
+  template: |
+    .subckt MMBTA06_BEH C B E
+    Q1 C B E {name}
+    .model {name} NPN(BF={bf} IS=1e-14 VAF=100)
+    .ends
+  validation:
+    figure: "VBE(on) at IC = 100 mA, VCE = 1 V (weak: maximum only)"
+    cite: {file: docs/datasheets/Q7_MMBTA06LT1G_C77760.pdf, page: 2, match: exact, excerpt: "VBE(on) − 1.2 Vdc (IC = 100 mAdc, VCE = 1.0 Vdc)"}
+    measure: vbe
+    accept: [0.4, 1.2]
+    tolerance: "at most the 1.2 V maximum"
+    bench_notes: "VCE 1 V, base driven to 100 mA collector current"
+    bench: |
+      * MMBTA06 VBE(on)
+      .include {lib}
+      VC C 0 1
+      IB 0 B 1m
+      XQ C B 0 MMBTA06_BEH
+      .op
+      .control
+      run
+      let vbe = v(b)
+      let ic = -i(vc)
+      print vbe ic
+      .endc
+      .end
+
+TPS54560_AVG:
+  kind: behavioral
+  label: "behavioral averaged model (estimate)"
+  subckt: TPS54560_AVG
+  # First-order peak-current-mode small-signal model, as in the datasheet's own design method (p.29-30): error amplifier
+  # gm with its finite dc gain, power stage COMP -> inductor current gmps. Slope compensation and sampling effects are
+  # ignored, so the real crossover is lower (datasheet p.29). Used only for loop (AC) analysis. Validation is WEAK.
+  params:
+    gm: {value: 350.0e-6, cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Error amplifier transconductance (gM) –2 μA < ICOMP < 2 μA, VCOMP = 1 V 350 μMhos"}}
+    av: {value: 10000, cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Error amplifier dc gain VFB = 0.8 V 10,000 V/V"}}
+    gmps: {value: 17, cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "COMP to SW current transconductance 17 A/V"}}
+  template: |
+    .subckt TPS54560_AVG COMP FBX OUT GND
+    GEA COMP GND FBX GND {gm}
+    REA COMP GND {rea}
+    GPS GND OUT COMP GND {gmps}
+    .ends
+  validation:
+    figure: "error amplifier dc gain (weak: the fitted figure)"
+    cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Error amplifier dc gain VFB = 0.8 V 10,000 V/V"}
+    measure: dcgain
+    accept: [9000, 11000]
+    tolerance: "10,000 V/V +-10 %"
+    bench_notes: "AC 1 V on FB, COMP unloaded, gain at 1 Hz"
+    bench: |
+      * TPS54560 averaged model: EA dc gain
+      .include {lib}
+      VF FBX 0 AC 1
+      XA COMP FBX OUT 0 TPS54560_AVG
+      RO OUT 0 1
+      .ac dec 10 1 10
+      .control
+      run
+      let dcgain = abs(v(comp)[0])
+      print dcgain
+      .endc
+      .end

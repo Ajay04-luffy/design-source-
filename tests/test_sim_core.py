@@ -58,7 +58,7 @@ def test_netlister_real_divider_needs_its_boundary_bound(board):
 
 def test_netlister_refuses_parts_without_a_model(board):
     with pytest.raises(ValueError, match="no model"):
-        netlist.extract(board, ["U5"], {})  # TL431: behavioral model not added yet
+        netlist.extract(board, ["U35"], {})  # TCAN1044V: IBIS only, no SPICE model
 
 
 def test_mlcc_dc_bias_derating_is_a_labelled_estimate(board):

@@ -147,7 +147,8 @@ def _run(spec, h, rid, scenario_id, m):
         lets = [f"let {p.name} = {e}" for p, e in zip(probes, exprs) if p.expr]
         exprs = [p.name if p.expr else e for p, e in zip(probes, exprs)]
         beh = next((models.model_map()[mid].get("ngbehavior") for mid in x["models"] if models.model_map()[mid].get("ngbehavior")), None)
-        res = runner.run(f"* {spec.name} [{label}]\n" + x["netlist"] + runner.control(spec.analysis + "".join("\n" + l for l in lets), exprs),
+        analysis = re.sub(r"\{src:([^}]+)\}", lambda mm: x["sources"][mm.group(1)], spec.analysis)  # e.g. "dc {src:VMOT} 45 56 0.01"
+        res = runner.run(f"* {spec.name} [{label}]\n" + x["netlist"] + runner.control(analysis + "".join("\n" + l for l in lets), exprs),
                          files=x["files"], ngbehavior=beh)
         if not res["ok"] or not res["vectors"] or not res["vectors"]["x"]:
             raise RuntimeError(f"ngspice failed on {label}: {res['log'][-600:]}")

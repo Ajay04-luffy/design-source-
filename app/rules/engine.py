@@ -111,6 +111,8 @@ def guard(res):
         if open_conds:
             why.append("datasheet condition " + "; ".join(
                 f"{c['text']}: {c['status']}{' – ' + c['design'] if c.get('design') else ''}" for c in open_conds)[:240])
+        if d.get("internal_compensation"):  # owner rule: loop results on internally compensated parts never decide
+            why.append(f"loop analysis on an internally compensated part ({d['internal_compensation']}): never decides")
         unval = [m["id"] for m in d.get("models", []) if not m.get("validated")]
         if unval:
             why.append(f"model not validated: {', '.join(unval)}")

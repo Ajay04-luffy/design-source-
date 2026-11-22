@@ -34,6 +34,8 @@ def behavioral_text(mid, spec):
                      cgs=f"{p['ciss'] - p['crss']:.6g}")
         else:
             p.update(kp=round(kp, 4), rd=f"{r['value'] - 1 / (kp * (r['vgs'] - p['vth'])):.6g}")
+    if "av" in p and "gm" in p:  # averaged error amplifier: output resistance from the dc gain
+        p["rea"] = f"{p['av'] / p['gm']:.6g}"
     return spec["template"].format(name=f"{mid}_vd", **p)
 
 

@@ -8,3 +8,7 @@
   limit: {max_pct_of_vout: 1.0}
   applies_to: "output ripple of the bucks, peak to peak"
   reason: "No consumer on these rails states a ripple limit in its datasheet; 1 % of Vout is a conventional budget."
+- id: brake_release_above_supply
+  limit: {min: 50, unit: V}
+  applies_to: "VMOT level at which the brake clamp releases (falling)"
+  reason: "The brake must not stay engaged at the 50 V maximum supply setting the design notes give (PWR-12); no datasheet states this."
