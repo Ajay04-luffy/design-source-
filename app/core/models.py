@@ -257,3 +257,23 @@ class Job(Base):
     status: Mapped[str] = mapped_column(String(16), default="queued", index=True)
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class RuleResult(Base):
+    """One rule outcome in a verification run (app.rules.engine.Result, persisted)."""
+    __tablename__ = "rule_result"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("tool_run.id"), index=True)
+    rule_id: Mapped[str] = mapped_column(String(48), index=True)
+    check_ids: Mapped[list] = mapped_column(JSONB, default=list)
+    status: Mapped[str] = mapped_column(String(16))
+    message: Mapped[str] = mapped_column(Text)
+    refs: Mapped[list] = mapped_column(JSON, default=list)
+    nets: Mapped[list] = mapped_column(JSON, default=list)
+    locations: Mapped[list] = mapped_column(JSON, default=list)
+    evidence: Mapped[list] = mapped_column(JSON, default=list)
+    estimates: Mapped[list] = mapped_column(JSON, default=list)
+    margin: Mapped[float | None] = mapped_column(Float)
+    fix: Mapped[str | None] = mapped_column(Text)
+    detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    fingerprint: Mapped[str] = mapped_column(String(300), index=True)

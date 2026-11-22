@@ -1,0 +1,447 @@
+# All 111 manual checks -> how each is verified. Generated skeleton (Phase 2 step 2); later steps fill in rules.
+# method: rules (automated, see `rules`) | human (HUMAN-REVIEW, evidence pre-gathered) | prototype (measure on hardware)
+# A test asserts every check id from schematic-reference.json appears exactly once.
+- id: PWR-01
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: PWR-02
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: PWR-03
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-04
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: PWR-05
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-06
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: PWR-07
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-08
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-09
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-10
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-11
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-12
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: PWR-13
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-14
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-15
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: PWR-16
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-17
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-18
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: PWR-19
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-20
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: PWR-21
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-22
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-23
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-24
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-25
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-26
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: PWR-27
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: PWR-28
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: PWR-29
+  type: Re-calculate
+  method: human
+  rules: []
+- id: PWR-30
+  type: Measure on prototype
+  method: prototype
+  rules: []
+- id: MCU-01
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: MCU-02
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: MCU-03
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: MCU-04
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: MCU-05
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: MCU-06
+  type: Re-calculate
+  method: human
+  rules: []
+- id: MCU-07
+  type: Re-calculate
+  method: human
+  rules: []
+- id: MCU-08
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: MCU-09
+  type: Measure on prototype
+  method: prototype
+  rules: []
+- id: GSP-01
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: GSP-02
+  type: Re-calculate
+  method: human
+  rules: []
+- id: GSP-03
+  type: Re-calculate
+  method: human
+  rules: []
+- id: GSP-04
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: GSP-05
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: DRV-01
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: DRV-02
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: DRV-03
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: DRV-04
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: DRV-05
+  type: Re-calculate
+  method: human
+  rules: []
+- id: DRV-06
+  type: Re-calculate
+  method: human
+  rules: []
+- id: DRV-07
+  type: Re-calculate
+  method: human
+  rules: []
+- id: DRV-08
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: DRV-09
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: DRV-10
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: DRV-11
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: DRV-12
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: DRV-13
+  type: Measure on prototype
+  method: prototype
+  rules: []
+- id: SAF-01
+  type: Re-calculate
+  method: human
+  rules: []
+- id: SAF-02
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: SAF-03
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: SAF-04
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: SAF-05
+  type: Re-calculate
+  method: human
+  rules: []
+- id: SAF-06
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: SAF-07
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: SAF-08
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: SAF-09
+  type: Measure on prototype
+  method: prototype
+  rules: []
+- id: FAN-01
+  type: Re-calculate
+  method: human
+  rules: []
+- id: FAN-02
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: FAN-03
+  type: Re-calculate
+  method: human
+  rules: []
+- id: FAN-04
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: INP-01
+  type: Re-calculate
+  method: human
+  rules: []
+- id: INP-02
+  type: Re-calculate
+  method: human
+  rules: []
+- id: INP-03
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: INP-04
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: INP-05
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: TMP-01
+  type: Re-calculate
+  method: human
+  rules: []
+- id: TMP-02
+  type: Re-calculate
+  method: human
+  rules: []
+- id: TMP-03
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: TMP-04
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: TMP-05
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: TMP-06
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: TMP-07
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: MSC-01
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: MSC-02
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: MSC-03
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: MSC-04
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: MSC-05
+  type: Re-calculate
+  method: human
+  rules: []
+- id: CAN-01
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: CAN-02
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: CAN-03
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: CAN-04
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: CAN-05
+  type: Re-calculate
+  method: human
+  rules: []
+- id: USB-01
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: USB-02
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: USB-03
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: USB-04
+  type: Re-calculate
+  method: human
+  rules: []
+- id: USB-05
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: USB-06
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: USB-07
+  type: Measure on prototype
+  method: prototype
+  rules: []
+- id: CM5-01
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: CM5-02
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: CM5-03
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: CM5-04
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: CM5-05
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: CM5-06
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: CM5-07
+  type: Compare with datasheet
+  method: human
+  rules: []
+- id: CM5-08
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: CM5-09
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: CM5-10
+  type: Re-calculate
+  method: human
+  rules: []
+- id: CM5-11
+  type: Reviewer to decide
+  method: human
+  rules: []
+- id: CM5-12
+  type: Reviewer to decide
+  method: human
+  rules: []
