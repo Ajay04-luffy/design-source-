@@ -10,6 +10,13 @@ async page => {
   await page.waitForFunction(() => /[1-9][0-9]* to review/.test(document.body.innerText)); await page.waitForSelector('article');
   out.totals = await page.locator('[aria-label="Check totals"]').innerText();
   out.ko03 = await page.locator('article', { hasText: 'Likely FAIL of CM5-09' }).count();
+  out.verify = await page.locator('article', { hasText: 'VERIFY:' }).count();
+  out.ruleGroup = await page.locator('summary', { hasText: 'Rule findings' }).count();
+  await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  await page.waitForSelector('a:has-text("Verification run")');
+  const href = await page.locator('a', { hasText: 'Verification run' }).first().getAttribute('href');
+  const res = await page.request.get('http://127.0.0.1:8080' + href);
+  out.reportPdf = (res.headers()['content-type'] || '') + ' ' + (await res.body()).subarray(0, 4).toString();
   await page.goto('http://127.0.0.1:8080/view?refs=J57&nets=CM5_3V3');
   await page.waitForFunction(() => /J57 on cm5\.kicad_sch|J57 not found on the schematic/.test(document.body.innerText), null, { timeout: 90000 });
   out.schStatus = await page.locator('[aria-live="polite"]').first().innerText();

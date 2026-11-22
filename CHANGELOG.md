@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-11-22: Phase 2 (rule engine, reports, mutation tests), awaiting review
+- **Design model from the KiCad sources** (netlist export + board pads, tracks, vias, filled zones); ingest fills the database from it.
+- **Rule engine** with 18 rules over the 111 checks. **13 checks are automated**: on the live design 3 PASS (PWR-01, PWR-05, MCU-07) and 10 NEEDS-REVIEW, mostly estimate margins under 30 % or series datasheets. 93 stay human review (evidence pre-gathered) and 5 are prototype measurements.
+  - Graph rules: single-pin nets, floating inputs, decoupling placement, rail sources, ESD on connectors, polarity, pull resistors, supply limits, voltage domains, ERC attention.
+  - Calculators: regulator Vout (U7/U8/U9/U10/U13), hot-swap trip current, BOOT0 level. Worst case, compared with the cited requirement.
+  - `datasheet_pins`: pin-function table rows plus the package name; swaps, Q3/Q6 and series sheets never pass.
+  - Pulled forward: UART crossing, I2C address, I2C pull-up rise time, track current (port of `hc_check.py`).
+- **Live verification run:** 461 rule results (258 PASS, 198 NEEDS-REVIEW, 5 FAIL). The 5 FAILs are small-current rails whose current path is narrower than the design's own current rules, and the designer's `hc_check.py` agrees: USBA1_VBUS, USBA2_VBUS, VBUS_C and +5V_IO (narrowest 0.07 mm: 0.15 mm inner tracks at half weight) and CM5_3V3 (terminals not joined by copper: the J57.78 open link, KO-01).
+- **Other observations:** +5V_CM5 worst-case maximum 5.226 V against 5.25 V (CM5-10, 0.5 % margin); HE0_P narrowest 3.45 mm against 3.5 mm (within the port's tolerance: NEEDS-REVIEW).
+- **Verification job** (`ToolRun` kind `verify`): runs after every ERC, from the Verify button, or with `python -m app.cli verify`. It stores `rule_result` rows, rolls checks up, keeps one finding per failing subject (FIXED when gone) and writes one report per run.
+- **Reports** (WeasyPrint PDF): Reports panel, Report PDF buttons on check findings, check results and verify runs, block reports from the blocks list. Whole-board reports list every PASS with its evidence for spot-checking.
+- **MCP: 16 tools.** New: `list_findings`, `get_run`, `get_report`, `run_check`, `run_erc`, `run_drc`, `create_report`, `record_finding` (append-only, attributed). `get_check` shows the rule results of automated checks. Inspector script: all pass against https://review.zdime.in.
+- **Mutation tests: 7/7 caught** (5 as FAIL, 2 as NEEDS-REVIEW), with no baseline FAIL on a mutated subject and no collateral FAILs. Mutation 1 is caught by decoupling as NEEDS-REVIEW (U11.49's nearest free capacitor moves to 15.4 mm), and 1b also by DRC parity (`extra_footprint` C78). Mutation 6 narrows a BRK_M segment instead of +24V_HTR, whose current flows in pours.
+- **Fixed on the way:** `app/rules/data/` had been hidden by an unanchored `data/` ignore rule since step 3, so it is now committed (`/data/`). `decoupling` crashed on an IC without board pads (found by mutation 4).
+- 224 tests (1 slow), UI e2e 8/8, Inspector 19/19 (2 auth checks, tools/list, 16 tool calls).
+
 ## 2026-11-22: Phase 1 complete
 - **Phase 1 is complete and live** at https://review.zdime.in:
   - ingest, knowledge graph, document search

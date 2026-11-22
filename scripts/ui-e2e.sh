@@ -15,10 +15,12 @@ if ! out=$(playwright-cli --raw run-code --filename="$check" 2>&1); then echo "$
 out=$(echo "$out" | tail -1)
 echo "$out"
 echo "$out" | python3 -c '
-import json, sys
+import json, re, sys
 r = json.loads(json.loads(sys.stdin.read()))
 checks = {
-  "check totals shown": "110 to review" in r["totals"] and "1 blocked" in r["totals"],
+  "check totals shown (3+ automated passes)": int(re.search(r"(\d+) pass", r["totals"]).group(1)) >= 3 and "to review" in r["totals"] and "1 blocked" in r["totals"],
+  "feed shows the verify run and groups rule findings": r["verify"] >= 1 and r["ruleGroup"] == 1,
+  "Reports panel opens a verification report PDF": r["reportPdf"] == "application/pdf %PDF",
   "feed shows KO-03": r["ko03"] == 1,
   "schematic jumps to J57 on cm5.kicad_sch": "J57 on cm5.kicad_sch" in r["schStatus"],
   "board selects J57 and rings 13 CM5_3V3 pads": "J57 selected" in r["pcbStatus"] and "13 net pads" in r["pcbStatus"],

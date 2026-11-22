@@ -1,6 +1,6 @@
 # PCB Review Assistant
 
-**Status (22 Nov 2026): Phase 1 complete and live at https://review.zdime.in. Next: Phase 2** (rule engine for the 111 checks, PDF reports, mutation tests).
+**Status (22 Nov 2026): Phase 2 built and live at https://review.zdime.in, awaiting the owner's review.** Phase 2 adds the rule engine (13 of 111 checks automated), PDF reports, 16 MCP tools and mutation tests (7/7 caught). **Next: Phase 3** (SPICE).
 
 A web app plus a remote MCP server that help a professor review the rev A 3D-printer mainboard (in `design-source/`). The professor chats in his own Claude app, which calls our tools through a custom connector. The full spec is in `pcb-review-assistant-prompt.md`.
 
@@ -39,13 +39,22 @@ Never guess part values, pins or nets.
     - `blocks.py`
     - `docs.py`: PDF chunks with page numbers, INDEX metadata, image-only detection, reference-JSON chunks
     - `run.py`: `python -m app.ingest.run [--docs]`
-  - `services.py`: the 8 read-only queries; each returns an Envelope. MCP and REST both use them.
+  - `services.py`: the queries behind the 16 MCP tools (8 Phase 1 lookups + list_findings, get_run, get_report, run_check, run_erc, run_drc, create_report, record_finding); each returns an Envelope. MCP and REST both use them.
+  - `ingest/model.py`: `build_model(root)`, the design model the rules run on, built from the KiCad sources (`kicad-cli sch export netlist` + the board file: pads, tracks, vias, filled zones). The reference JSON is enrichment only.
+  - `rules/`: the rule engine (Phase 2)
+    - `engine.py`: method registry, YAML loader, guards (no PASS without evidence; an estimate needs a 30 % margin; "AI reasoning:" on fixes), worst-wins roll-up
+    - `defs/*.yaml`: rule definitions; `checks_map.yaml`: all 111 checks → `rules` / `human` / `prototype`
+    - `graph.py` (netlist rules), `calc.py` (worst-case calculators), `datasheet.py` (pin-table rows), `digital.py` (UART, I2C), `pcb.py` (track current, port of the designer's `hc_check.py`)
+    - `data/*.yaml`: cited rule data (file, page, excerpt; `tests/test_rule_data.py` finds every excerpt in its PDF)
+  - `verify.py`: the verification job (results → `rule_result`, check roll-up, one finding per failing subject, FIXED on re-run, one report per run)
+  - `report.py` + `templates/report.html`: Jinja2 + WeasyPrint PDF reports in `data/reports/<id>/`
+  - `mutate.py`: mutation tests on a copy of the KiCad sources (`python -m app.mutate`)
   - `mcp_server.py`: MCPServer tools, `audited` wrapper (DB session + audit_log), `BearerAuth` middleware
   - `api.py`: FastAPI for the web UI (session login, feed, review, search, locate, files, runs)
   - `auth.py`: tokens, argon2 passwords, per-IP failure rate limit
   - `kicad_runs.py`: ERC/DRC with every check on, in a temporary side-by-side copy
   - `worker.py`: Postgres queue
-  - `cli.py`: tokens, users, audit
+  - `cli.py`: tokens, users, audit, `verify`
   - `seed/known_findings.yaml`: KO-01…KO-15
 - **`web/`:** Vite + React + Tailwind, served by nginx, which proxies `/api` and `/mcp`.
   - `src/kicanvas.ts` drives KiCanvas internals.
@@ -58,7 +67,7 @@ Never guess part values, pins or nets.
   - `mcp-inspector-test.sh`
   - `ui-e2e.sh`
 - **`docs/`:** `DEPLOYMENT.md`, `CONNECTOR-SETUP.md`. **`docs-generated/`:** Phase 0 outputs.
-- **`data/`** (gitignored): design copies, `runs/<run_id>/` raw ERC/DRC JSON, cloudflared credentials (step 9).
+- **`data/`** (gitignored, root only: the rule is `/data/`): design copies, `runs/<run_id>/` raw ERC/DRC JSON, `reports/<id>/` and `reports/mutations/<ts>/`, cloudflared credentials.
 
 ## Deployment (see the prompt's "Deployment & migration" section and `docs/DEPLOYMENT.md`)
 - **Domain `zdime.in`, tunnel hostname `review.zdime.in`.** Named Cloudflare Tunnel; Cloudflare handles HTTPS. Touch only the `review` record, and never touch zdime.com.
@@ -77,7 +86,10 @@ docker compose up -d --build    # web on http://127.0.0.1:8080 (everything binds
 docker compose exec api python -m app.ingest.run --docs     # ingest design + index documents (~7 min for docs)
 docker compose exec api python -m app.cli user create <name>      # web login
 docker compose exec api python -m app.cli token create <name>     # MCP connector token (shown once)
-docker compose exec api python -m pytest -q tests                 # ~2.5 min; uses database pcb_test
+docker compose exec api python -m pytest -q tests                 # ~5 min; uses database pcb_test
+docker compose exec api python -m pytest -q -m slow tests/test_mutations.py   # mutation tests, ~5 min
+docker compose exec api python -m app.cli verify                  # run every rule now (also queued after each ERC run)
+docker compose exec api python -m app.mutate                      # mutation catch-rate table
 docker compose exec api python -m tests.rag_eval                  # retrieval eval on the live index
 scripts/mcp-inspector-test.sh   # MCP end to end with the official Inspector (throwaway token)
 scripts/ui-e2e.sh               # browser check of the UI (needs playwright-cli; throwaway user)
@@ -119,3 +131,17 @@ Code under `app/`, `tests/` and `docs/` is bind-mounted, so restart a service to
 - **Findings have `scope`** (`parts` or `board`). Board-level ones (KO-01, KO-11, KO-12) are excluded from block pills and shown once in the top bar.
 - **PDF extraction:** pypdf, then `pdftotext -layout` for pages with 3 or more glued tokens of 20+ letters (`docs.glued`).
 - **Feed:** findings, check results and ERC/DRC runs, newest first. Audit lookups appear only with "Show lookups". Reviews target `finding:<id>`, `check_result:<id>` or `tool_run:<id>`.
+
+### Phase 2 decisions
+- **Rules run on the KiCad sources, not on `schematic-reference.json`** (which is generated from the schematic), so a bug injected into the files reaches them. `build_model` takes about 3 s.
+- **Evidence guards live in the engine:** a PASS needs TOOL-VERIFIED (verify run id) or DATASHEET-CITED evidence; a result that depends on an estimate (named `ESTIMATE: …` in the evidence) is NEEDS-REVIEW unless its margin is at least 30 %; our fix suggestions start with "AI reasoning:".
+- **Check roll-up:** the worst result tagged with the check wins, and every mapped rule must have produced a result, or the check stays NEEDS-REVIEW. Human and prototype checks are never changed by rules. 13 checks are automated: PWR-01/04/05/21/25, MCU-07, GSP-02, DRV-01/08, FAN-04, INP-04, TMP-05, CAN-01.
+- **Calculators compare with the requirement** (cited consumer supply ranges, datasheet limits, the fused load), worst case over cited tolerances; the check-text number is information only.
+- **`datasheet_pins`:** PASS only when every (number, name) pair starts a row of a pin-function table on a page that names the footprint's package. Drawing lines, co-occurrence, series sheets and image-only PDFs are never a PASS.
+- **`track_current` ports the designer's `hc_check.py`** (filled pours + tracks + power-path pads, eroded by W/2 per layer, inner layers at half weight, F + B in parallel). IPC-2152 chart data isn't in the repo, so the requirement is the design's own `current_rules` (1 oz outer, the owner's assumption); copper weights are estimates. Cross-checked against `hc_check.py` run with KiCad's Python in the container: same five failing small-current nets and the same narrowest widths. Results within 0.1 mm of the need (pads approximated as rectangles) are NEEDS-REVIEW (HE0_P: 3.45 vs 3.5 mm; `hc_check.py` says below need).
+- **UART role at the far end** comes from the designer's net names (CM5_TXD/RXD): the CM5 datasheet calls GPIO14/15 only "GPIO". MCU roles are cited from the CubeMX XML. Links that end at a connector are NEEDS-REVIEW (the cable decides).
+- **I2C rise time** uses cited pin capacitances; the 300 ns Fast-mode limit, the bus mode and the trace capacitance are named estimates (the I2C specification is not in the repo).
+- **Findings from rules** have ids `R-<sha1 of the fingerprint>` (rule + refs + nets, or the message head for board-level results) and `source="rule"`; they appear in the feed collapsed under the verify run. A verify run is queued after every ERC run, as `system`.
+- **`record_finding` is append-only** (a `review_action` row attributed to the token's user) and never changes a tool verdict or a finding's status. The web UI's Accept/Reject still sets a finding's status.
+- **Reports:** inputs with md5 (the KiCad files the model used + the reference-validated package files), method, checks, findings, a board snapshot (kicad-cli SVG of the edge and courtyards with numbered markers), AI-labelled fixes, assumptions, ERC/DRC, all results; whole-board, check and block reports add the PASS spot-check list. The PDF is served only to logged-in users (`/api/reports/<id>/pdf`).
+- **Mutation 6 narrows a BRK_M 2.0 mm segment, not +24V_HTR:** the heater bus current flows in pours, and every +24V_HTR track outside them is a 0.15–0.4 mm side link, so narrowing one is correctly not a defect.

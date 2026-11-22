@@ -33,9 +33,9 @@ def execute(kind, payload):
     if kind in ("erc", "drc"):
         from app import kicad_runs
         rid = kicad_runs.run(kind, user=payload.get("user", "system"))
-        if kind == "erc":  # erc_attention reads the latest ERC run
+        if kind == "erc":  # erc_attention reads the latest ERC run; the automatic verify is system work, whoever asked for ERC
             with session() as s:
-                enqueue_once(s, "verify", user=payload.get("user", "system"))
+                enqueue_once(s, "verify", user="system")
         return rid
     if kind == "verify":
         from app import verify
