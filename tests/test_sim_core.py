@@ -59,3 +59,15 @@ def test_netlister_real_divider_needs_its_boundary_bound(board):
 def test_netlister_refuses_parts_without_a_model(board):
     with pytest.raises(ValueError, match="no model"):
         netlist.extract(board, ["U5"], {})  # TL431: behavioral model not added yet
+
+
+def test_mlcc_dc_bias_derating_is_a_labelled_estimate(board):
+    """C11 (4.7u 100V ceramic on +24V): 1 - 0.8 x 24/100 = 80.8 % retained; C10 (470u electrolytic) unchanged."""
+    x = netlist.extract(board, ["C11", "C10"], {"+24V": "V 24"})
+    c11 = next(l for l in x["netlist"].splitlines() if l.startswith("CC11 "))
+    assert float(c11.split()[-1]) == pytest.approx(4.7e-6 * (1 - 0.8 * 24 / 100), rel=1e-6)
+    assert any("DC-bias derating" in e for e in x["estimates"])
+    c10 = next(l for l in x["netlist"].splitlines() if l.startswith("CC10 "))
+    assert float(c10.split()[-1]) == pytest.approx(470e-6, rel=1e-9)
+    raw = netlist.extract(board, ["C11"], {"+24V": "V 24"}, derate=False)
+    assert float(next(l for l in raw["netlist"].splitlines() if l.startswith("CC11 ")).split()[-1]) == pytest.approx(4.7e-6)

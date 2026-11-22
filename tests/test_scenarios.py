@@ -104,3 +104,16 @@ def test_every_design_target_has_a_limit_and_a_reason():
     from app.sim import targets
     ts = targets.load()
     assert ts and all(t.get("limit") and len(t.get("reason", "")) > 20 for t in ts.values())
+
+
+def test_expression_probe_and_model_override(db):
+    spec = copy.deepcopy(SPEC)
+    spec["probes"] = [{"expr": "v(B12_FB) * 2", "name": "twice"}]
+    spec["measurements"].append({"name": "twice", "fn": "final", "probe": {"expr": "v(B12_FB) * 2", "name": "twice"}})
+    _, r = run_now(db, spec)
+    assert r.summary["measurements"]["twice"]["nominal"] == pytest.approx(1.6, rel=1e-4)
+    with pytest.raises(Exception):  # an override naming an unknown model is refused before anything runs
+        bad = copy.deepcopy(SPEC)
+        bad["refs"].append("U2")
+        bad["models"] = {"U2": "NOPE"}
+        service.create(db, bad, "test-sim")

@@ -25,12 +25,15 @@ def validations(spec):
 
 
 def behavioral_text(mid, spec):
-    p = {k: v["value"] for k, v in spec["params"].items()}
+    p = {k: float(v["value"]) for k, v in spec["params"].items()}  # YAML 1.1 reads "22e-6" (no dot) as a string
     if "gfs" in spec["params"]:  # VDMOS fitted from Vth, gfs and Rds(on) at 10 V
-        g = spec["params"]["gfs"]
+        g, r = spec["params"]["gfs"], spec["params"]["rds10"]
         kp = g["value"] ** 2 / (2 * g["id"])  # saturation: gfs = sqrt(2 Kp Id)
-        rd = spec["params"]["rds10"]["value"] - 1 / (kp * (spec["params"]["rds10"]["vgs"] - p["vth"]))
-        p.update(kp=round(kp, 4), rd=f"{rd:.6g}")
+        if spec.get("fit") == "triode":  # Rds(on) met by the triode multiplier instead of a series Rd
+            p.update(kp=round(kp, 4), mtriode=f"{1 / (kp * r['value'] * (r['vgs'] - p['vth'])):.6g}",
+                     cgs=f"{p['ciss'] - p['crss']:.6g}")
+        else:
+            p.update(kp=round(kp, 4), rd=f"{r['value'] - 1 / (kp * (r['vgs'] - p['vth'])):.6g}")
     return spec["template"].format(name=f"{mid}_vd", **p)
 
 

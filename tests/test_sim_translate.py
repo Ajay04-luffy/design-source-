@@ -79,3 +79,20 @@ def test_deciding_model_is_the_validated_translation_else_behavioral(ingested, m
             assert models.for_part("TPS2493PWR", s) == "TPS2493_TR"
         monkeypatch.setattr(models, "validation", lambda s, mid: None if mid == "TPS2493_TR" else [object()])
         assert models.for_part("TPS2493PWR", s) == "TPS2493_BEH"
+
+
+def test_behavioral_hot_swap_into_a_short_faults_after_ct_x_4v_over_27ua():
+    """Board circuit around U2 into a 1 ohm short: once the power limit regulates, the timer faults after
+    10 nF x 4 V / 27 uA = 1.48 ms (PWR-08). Regression for the timer start condition (22 Nov 2026)."""
+    from app.core.db import DESIGN_SOURCE
+    from app.ingest.model import build_model
+    from app.sim import measure, netlist
+    m = build_model(DESIGN_SOURCE)
+    caps = sorted({p["ref"] for p in m.pins_on("+24V") if p["ref"].startswith("C") and {q["net"] for q in m.pins_of(p["ref"])} == {"+24V", "GND"}})
+    refs = ["U2", "Q3", "D1", "R1", "R2", "R3", "C5", "R4", "R5", "R6", "C6", "C7", "R7", "R8", "C8", "R9"] + caps
+    b = {"VIN_P": "V PWL(0 0 1m 24)", "+24V": "R 1", "FLT_VIN": "open", "IMON_VIN": "open", "HSI_DIV": "V PWL(0 0 1m 23.5)"}
+    x = netlist.extract(m, refs, b, overrides={"U2": "TPS2493_BEH"})
+    r = runner.run("* t\n" + x["netlist"] + runner.control("tran 5u 40m", ["v(xu2.lim)", "v(N_VIN_P)-v(N_VIN_S)", "v(N_HSI_TMR)"]), files=x["files"])
+    t, lim, vcs, tmr = r["vectors"]["x"], r["vectors"]["1"], r["vectors"]["2"], r["vectors"]["3"]
+    start = next(t[k] for k in range(len(t)) if vcs[k] > lim[k] - 1e-3 and vcs[k] > 1e-3)
+    assert measure.crossing(t, tmr, 3.9) - start == pytest.approx(10e-9 * 3.9 / 27e-6, rel=0.1)

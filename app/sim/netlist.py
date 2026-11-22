@@ -5,12 +5,30 @@ it (a source, a load or "open"), or extraction is refused naming the unbound net
 import random
 import re
 
+from app.rules import data
 from app.rules.graph import GND
 from app.rules.values import parse_value
 from app.sim import models
 
 PASSIVE = {"R": "R", "C": "C", "L": "L"}
 DEFAULT_TOL = {"R": 0.01, "C": 0.10, "L": 0.20}  # used only when the value text prints no %, and then named as an ESTIMATE
+DCBIAS_LOSS = 0.8   # MLCC capacitance lost per unit of V/Vrated (no capacitor datasheet in the package: an ESTIMATE)
+DCBIAS_FLOOR = 0.2  # never below 20 % of nominal
+
+
+def dc_bias(m, ref, part, pins):
+    """(retained fraction, note) for a ceramic SMD capacitor under its DC bias; (1.0, None) when not applicable."""
+    if not part["footprint"].startswith("Capacitor_SMD:C_"):  # electrolytics / polymer: no DC-bias loss modelled
+        return 1.0, None
+    nets = {p["net"] for p in pins} - {GND}
+    rated = re.search(r"(\d+(?:\.\d+)?)\s*V\b", part["value"])
+    named = [data.NAMED.match(n) for n in nets]
+    if len(nets) != 1 or not rated or not named[0]:
+        return 1.0, f"ESTIMATE: {ref} DC bias or rating unknown: no DC-bias derating applied"
+    v = float(f"{named[0].group(1)}.{named[0].group(2) or 0}")
+    keep = max(DCBIAS_FLOOR, 1 - DCBIAS_LOSS * v / float(rated.group(1)))
+    return keep, (f"ESTIMATE: MLCC DC-bias derating {DCBIAS_LOSS:.0%} x V/Vrated (no capacitor datasheet in the package)"
+                  if keep < 1 else None)
 
 
 class Unbound(ValueError):
@@ -40,7 +58,7 @@ def tolerance(letter, value_text):
     return (float(t.group(1)) / 100, None) if t else (DEFAULT_TOL[letter], f"ESTIMATE: {letter} tolerance ±{DEFAULT_TOL[letter]:.0%} where the value prints none")
 
 
-def extract(m, refs, bindings=None, seed=None, session=None):
+def extract(m, refs, bindings=None, seed=None, session=None, overrides=None, derate=True):
     """-> {"netlist": text (no analysis), "files": {name: text}, "models": [model ids], "nodes": {net: node},
     "sources": {net: binding source name}, "estimates": [...]}. With a seed, every passive is drawn uniformly
     within its tolerance (Monte Carlo); the draw is reproducible from the seed."""
@@ -61,6 +79,11 @@ def extract(m, refs, bindings=None, seed=None, session=None):
             v = parse_value(part["value"])
             if v is None:
                 raise ValueError(f"{ref}: value {part['value']!r} is not a plain {letter} value")
+            if letter == "C" and derate:
+                keep, note = dc_bias(m, ref, part, pins)
+                v *= keep
+                if note and note not in est:
+                    est.append(note)
             if rng:
                 tol, note = tolerance(letter, part["value"])
                 v *= 1 + tol * rng.uniform(-1, 1)
@@ -68,7 +91,7 @@ def extract(m, refs, bindings=None, seed=None, session=None):
                     est.append(note)
             lines.append(f"{PASSIVE[letter]}{ref} {node(pins[0]['net'])} {node(pins[1]['net'])} {v:g}")
             continue
-        mid = models.for_part(part["value"], session)  # with a session: the highest-priority validated model decides
+        mid = (overrides or {}).get(ref) or models.for_part(part["value"], session)  # else the highest-priority validated model
         if mid is None:
             raise ValueError(f"{ref} ({part['value']}): no model in app/sim/model_map.yaml: add a vendor or behavioral model")
         spec = models.model_map()[mid]

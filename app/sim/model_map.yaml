@@ -251,7 +251,8 @@ TPS2493_BEH:
   subckt: TPS2493_BEH
   pins: *tps2493_pins
   # Simplifications (named): no fault retry (the fault latches), IMON and PG not modelled, gate clamp at the middle of
-  # the cited 12-16 V range, 1 mV transition of the gate amplifier.
+  # the cited 12-16 V range, 1 mV transition of the gate amplifier; the timer charges whenever the amplifier is
+  # regulating (within that 1 mV band), as the datasheet's timer runs whenever the device is current or power limiting.
   params:
     vref: {value: 4.0, cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "Reference voltage 0 ≤ IVREF ≤ 1 mA 3.9 4 4.1"}}
     uvlo: {value: 8.4, cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VVCC turn on Rising 8.4 8.8"}}
@@ -275,7 +276,7 @@ TPS2493_BEH:
     BLIM LIM GND V = min({vcl}, max(V(PROG,GND), 0) / ({plim_k} * max(V(SENSE,OUT), 1e-3)))
     BG GND GATE I = V(EN,GND) > 0.5 ? max(-{isink}, min({igate}, {igate} / 1e-3 * (V(LIM,GND) - V(VCC,SENSE)))) : -min({igate_off}, max(V(GATE,GND), 0))
     BGC GATE OUT I = max(V(GATE,OUT) - {vclamp}, 0)
-    BT GND TIMER I = V(VCC,SENSE) > 0.98 * V(LIM,GND) ? {itimer} : -{itsink} * (V(TIMER,GND) > 0)
+    BT GND TIMER I = V(VCC,SENSE) > V(LIM,GND) - 1e-3 ? {itimer} : -{itsink} * (V(TIMER,GND) > 0)
     BF FS GND V = (V(TIMER,GND) > {vtimer}) + (V(F,GND) > 0.5) > 0 ? 1 : 0
     RF FS F 1k
     CF F GND 1n
@@ -286,3 +287,81 @@ TPS2493_BEH:
     RPR PROG GND 1g
     .ends
   validations: *tps2493_validations
+
+IPB033N10N5LF:
+  kind: behavioral
+  label: "behavioral model (estimate)"
+  match: IPB033N10N5LF
+  subckt: IPB033N10N5LF
+  pins: {D: D, G: G, S: S}
+  # OptiMOS linear FET: low gfs on purpose, so a plain square law can't meet both gfs and Rds(on) (Rd would be negative).
+  # Fit: Kp from gfs at 100 A (saturation), mtriode from Rds(on) at 10 V (triode), Vto from Vth; Cgs/Cgd from Ciss/Crss.
+  # Validation is WEAK: every tabulated point is used in the fit, so only the Vth test point remains.
+  fit: triode
+  params:
+    vth: {value: 3.3, cite: {file: docs/datasheets/Q3_IPB033N10N5LF_C536498.pdf, page: 4, match: exact, excerpt: "Gate threshold voltage VGS(th) 2.5 3.3 4.1 V VDS=VGS,ID=150µA"}}
+    gfs: {value: 46, id: 100, cite: {file: docs/datasheets/Q3_IPB033N10N5LF_C536498.pdf, page: 4, match: exact, excerpt: "Transconductance gfs 23 46 - S"}}
+    rds10: {value: 2.7e-3, vgs: 10, cite: {file: docs/datasheets/Q3_IPB033N10N5LF_C536498.pdf, page: 4, match: exact, excerpt: "on-state resistance RDS(on) - 2.7 3.3"}}
+    ciss: {value: 350e-12, cite: {file: docs/datasheets/Q3_IPB033N10N5LF_C536498.pdf, page: 4, match: exact, excerpt: "Input capacitance Ciss - 350 460 pF VGS=0V,VDS=50V,f=1MHz"}}
+    crss: {value: 13e-12, cite: {file: docs/datasheets/Q3_IPB033N10N5LF_C536498.pdf, page: 4, match: exact, excerpt: "Reverse transfer capacitance Crss - 13 - pF"}}
+  template: |
+    .subckt IPB033N10N5LF D G S
+    M1 D G S {name}
+    .model {name} VDMOS(Vto={vth} Kp={kp} mtriode={mtriode} Cgs={cgs} Cgdmax={crss} Cgdmin={crss})
+    .ends
+  validation:
+    figure: "VGS(th) at VDS = VGS, ID = 150 uA (weak: the other tabulated points are used in the fit)"
+    cite: {file: docs/datasheets/Q3_IPB033N10N5LF_C536498.pdf, page: 4, match: exact, excerpt: "Gate threshold voltage VGS(th) 2.5 3.3 4.1 V VDS=VGS,ID=150µA"}
+    measure: vth
+    accept: [2.5, 4.1]
+    tolerance: "datasheet min-max, 2.5-4.1 V"
+    bench_notes: "150 uA forced into the drain, gate tied to drain"
+    bench: |
+      * IPB033N10N5LF threshold
+      .include {lib}
+      ID 0 D 150u
+      XQ D D 0 IPB033N10N5LF
+      .op
+      .control
+      run
+      let vth = v(d)
+      print vth
+      .endc
+      .end
+
+BZT52C12:
+  kind: behavioral
+  label: "behavioral model (estimate)"
+  match: BZT52C12
+  subckt: BZT52C12
+  pins: {A: A, K: K}
+  # Breakdown from Vz at IZT and the cited Zzt; forward conduction uses a generic IS (not cited: a gate clamp's
+  # forward drop is not used by any check). Validated on the reverse leakage at 9 V, which the fit does not use.
+  params:
+    vz: {value: 12, cite: {file: docs/datasheets/D1_BZT52C12_C173429.pdf, page: 3, match: exact, excerpt: "BZT52C12 WH 11.4 12 12.6 5 35 0.1 9"}}
+    izt: {value: 5.0e-3, cite: {file: docs/datasheets/D1_BZT52C12_C173429.pdf, page: 3, match: exact, excerpt: "BZT52C12 WH 11.4 12 12.6 5 35 0.1 9"}}
+    zzt: {value: 35, cite: {file: docs/datasheets/D1_BZT52C12_C173429.pdf, page: 3, match: exact, excerpt: "BZT52C12 WH 11.4 12 12.6 5 35 0.1 9"}}
+  template: |
+    .subckt BZT52C12 A K
+    D1 A K {name}
+    .model {name} D(BV={vz} IBV={izt} RS={zzt} IS=1e-14 N=1)
+    .ends
+  validation:
+    figure: reverse current at VR = 9 V (max 0.1 uA)
+    cite: {file: docs/datasheets/D1_BZT52C12_C173429.pdf, page: 3, match: exact, excerpt: "BZT52C12 WH 11.4 12 12.6 5 35 0.1 9"}
+    measure: ir_ua
+    accept: [0, 0.1]
+    tolerance: "at most the 0.1 uA maximum"
+    bench_notes: "9 V reverse bias"
+    bench: |
+      * BZT52C12 reverse leakage
+      .include {lib}
+      VR K 0 9
+      XD 0 K BZT52C12
+      .op
+      .control
+      run
+      let ir_ua = -i(vr) * 1e6
+      print ir_ua
+      .endc
+      .end

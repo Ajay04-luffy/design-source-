@@ -4,6 +4,7 @@ guard as every rule (models must be validated; behavioral models and tolerance d
 unapproved limits never pass)."""
 import json
 import os
+import re
 from datetime import datetime, timezone
 
 from app.core.db import DATA_DIR, session
@@ -20,12 +21,20 @@ MAX_POINTS = 2000
 
 
 def probe_expr(p, x):
+    def v(net):
+        return f"v({x['nodes'].get(net) or netlist.node(net)})"
+
+    def i(net):
+        src = x["sources"].get(net)
+        if not src:
+            raise ValueError(f"i({net}): the net has no binding source")
+        return f"(-i({src}))"  # current delivered by the source into the circuit
     if p.v:
-        return f"v({x['nodes'].get(p.v) or netlist.node(p.v)})"
-    src = x["sources"].get(p.i)
-    if not src:
-        raise ValueError(f"i({p.i}): the net has no binding source")
-    return f"-i({src})"  # current delivered by the source into the circuit
+        return v(p.v)
+    if p.i:
+        return i(p.i)
+    out = re.sub(r"\bv\(\s*([^)]+?)\s*\)", lambda m: v(m.group(1)), p.expr)
+    return re.sub(r"\bi\(\s*([^)]+?)\s*\)", lambda m: i(m.group(1)), out)
 
 
 def measure_one(meas, xs, ys):
@@ -126,13 +135,16 @@ def _run(spec, h, rid, scenario_id, m):
     est, plot, used, logs = [], None, [], []
     for label, bindings, seed in variants(spec):
         with session() as s:
-            x = netlist.extract(m, spec.refs, bindings, seed=seed, session=s)
+            x = netlist.extract(m, spec.refs, bindings, seed=seed, session=s, overrides=spec.models)
         used = used or x["models"]
         est += [e for e in x["estimates"] if e not in est]
         probes = list({p.label(): p for p in spec.probes + [meas.probe for meas in spec.measurements]}.values())
         exprs = [probe_expr(p, x) for p in probes]
+        lets = [f"let {p.name} = {e}" for p, e in zip(probes, exprs) if p.expr]
+        exprs = [p.name if p.expr else e for p, e in zip(probes, exprs)]
         beh = next((models.model_map()[mid].get("ngbehavior") for mid in x["models"] if models.model_map()[mid].get("ngbehavior")), None)
-        res = runner.run(f"* {spec.name} [{label}]\n" + x["netlist"] + runner.control(spec.analysis, exprs), files=x["files"], ngbehavior=beh)
+        res = runner.run(f"* {spec.name} [{label}]\n" + x["netlist"] + runner.control(spec.analysis + "".join("\n" + l for l in lets), exprs),
+                         files=x["files"], ngbehavior=beh)
         if not res["ok"] or not res["vectors"] or not res["vectors"]["x"]:
             raise RuntimeError(f"ngspice failed on {label}: {res['log'][-600:]}")
         vec = {p.label(): res["vectors"][str(k + 1)] for k, p in enumerate(probes)}

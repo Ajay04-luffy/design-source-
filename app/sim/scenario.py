@@ -9,18 +9,23 @@ from pydantic import BaseModel, Field, model_validator
 
 
 class Probe(BaseModel):
-    """A waveform: the voltage of a net, or the current through a net's binding source."""
+    """A waveform: the voltage of a net, the current delivered by a net's binding source, or an expression of those
+    written with net names, e.g. "(v(VIN_S) - v(+24V)) * i(VIN_P)" (FET power)."""
     v: str | None = None
     i: str | None = None
+    expr: str | None = None
+    name: str | None = None
 
     @model_validator(mode="after")
     def one(self):
-        if bool(self.v) == bool(self.i):
-            raise ValueError("a probe is either v (net voltage) or i (current of the net's binding source)")
+        if sum(bool(x) for x in (self.v, self.i, self.expr)) != 1:
+            raise ValueError("a probe is exactly one of v (net voltage), i (current of the net's binding source) or expr")
+        if self.expr and not self.name:
+            raise ValueError("an expr probe needs a name")
         return self
 
     def label(self):
-        return f"v({self.v})" if self.v else f"i({self.i})"
+        return f"v({self.v})" if self.v else f"i({self.i})" if self.i else self.name
 
 
 class Measurement(BaseModel):
@@ -79,6 +84,7 @@ class Scenario(BaseModel):
     criteria: list[Criterion] = Field(default_factory=list)
     variation: Variation = Field(default_factory=Variation)
     check_ids: list[str] = Field(default_factory=list)
+    models: dict[str, str] = Field(default_factory=dict)    # ref -> model id, to force one (cross-checks); else the deciding model
     notes: str | None = None
 
     @model_validator(mode="after")
