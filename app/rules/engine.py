@@ -53,7 +53,8 @@ class Result:
 
     @property
     def fingerprint(self):
-        return f"{self.rule_id}|{','.join(sorted(self.refs))}|{','.join(sorted(self.nets))}"
+        subject = f"{','.join(sorted(self.refs))}|{','.join(sorted(self.nets))}"
+        return f"{self.rule_id}|{subject if subject != '|' else self.message.split(':')[0]}"  # board-level: e.g. "ERC pin_not_driven"
 
 
 @dataclass

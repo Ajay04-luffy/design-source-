@@ -128,6 +128,9 @@ def run_view(r):
 
 def run_verdict(summary):
     """FAIL only when an item needing attention is an error (e.g. unconnected items); warnings alone need review."""
+    if summary and "by_status" in summary:  # verify run: worst rule result
+        bs = summary["by_status"]
+        return "FAIL" if bs["FAIL"] else "NEEDS-REVIEW" if bs["NEEDS-REVIEW"] or bs["BLOCKED"] else "PASS"
     if not summary or "all_checks" not in summary:
         return "INFO"
     att = [d for g in summary["all_checks"].values() if isinstance(g, dict) and "by_type" in g
@@ -140,6 +143,11 @@ def run_verdict(summary):
 def run_line(kind, r):
     if r is None:
         return f"{kind.upper()}: not run yet"
+    if kind == "verify":
+        sm, cs = r.summary, list((r.summary or {}).get("checks", {}).values())
+        return (f"VERIFY: {sm['results']} rule results ({', '.join(f'{n} {k}' for k, n in sm['by_status'].items() if n)}); "
+                f"{sm['findings']} failing subject(s), {sm['fixed']} fixed; automated checks: "
+                + ", ".join(f"{cs.count(k)} {k}" for k in ("PASS", "NEEDS-REVIEW", "BLOCKED", "FAIL") if cs.count(k)))
     if "all_checks" not in (r.summary or {}):
         return f"{kind.upper()}: old-format run {r.id}"
     sm = r.summary
@@ -155,11 +163,12 @@ def design_overview(s):
     open_f = s.scalars(select(Finding).where(Finding.status == "OPEN")).all()
     findings = sorted((f for f in open_f if f.severity != "info"), key=lambda f: f.id)
     notes = sorted((f for f in open_f if f.severity == "info"), key=lambda f: f.id)
-    erc, drc = latest_run(s, "erc"), latest_run(s, "drc")
+    erc, drc, ver = latest_run(s, "erc"), latest_run(s, "drc"), latest_run(s, "verify")
     ev = [e for e in (tool_ev(s, "ingest", f"parsed {v.counts['parts']} parts, {v.counts['connected_nets']} connected nets, "
                                            f"{v.counts['footprints']} footprints"),
                       erc and tool_ev(s, "erc", run_line("erc", erc)),
-                      drc and tool_ev(s, "drc", run_line("drc", drc))) if e]
+                      drc and tool_ev(s, "drc", run_line("drc", drc)),
+                      ver and tool_ev(s, "verify", run_line("verify", ver))) if e]
 
     def row(f, note=False):
         fe = finding_evidence(s, f)
@@ -182,6 +191,7 @@ def design_overview(s):
         "open_findings": [row(f) for f in findings],
         "notes": [row(f, note=True) for f in notes],
         "erc": run_view(erc), "drc": run_view(drc),
+        "verify": ver and {"run_id": ver.id, "by_status": ver.summary["by_status"], "failing_subjects": ver.summary["findings"]},
     }
     extra = ["ERC/DRC: lead with needs_attention; 'benign' items are classified per the Phase 0 review "
              "(e.g. single-use labels on connected nets, routing stubs, no-connect parity, cosmetic silkscreen)."]
@@ -189,7 +199,7 @@ def design_overview(s):
         extra.append("The board has no stackup data: impedance results are BLOCKED; don't estimate them.")
     summary = (f"{b['title']}: {v.counts['parts']} parts, {len(blocks)} blocks, {len(findings)} open findings + "
                f"{len(notes)} notes, {status.get('NEEDS-REVIEW', 0)} checks to review. "
-               + "; ".join(run_line(k, r) for k, r in (("erc", erc), ("drc", drc))))
+               + "; ".join(run_line(k, r) for k, r in (("erc", erc), ("drc", drc), ("verify", ver))))
     # the "start here" call carries the ERC/DRC breakdown and every open finding: a larger, still chat-sized budget
     return fit(Envelope(verdict="INFO", summary=summary, data=data, evidence=ev,
                         explain_to_user=explain(ev, extra=extra), view_url=view_url()), max_bytes=OVERVIEW_MAX_BYTES)

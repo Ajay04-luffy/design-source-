@@ -4,7 +4,8 @@
   python -m app.cli token list
   python -m app.cli user create <name>     sets a web-UI password (prompted, or PCBR_PASSWORD for scripts)
   python -m app.cli user delete <name>
-  python -m app.cli audit [n]              last n MCP calls"""
+  python -m app.cli audit [n]              last n MCP calls
+  python -m app.cli verify                 run every rule now (results, check roll-up, findings)"""
 import getpass
 import os
 import sys
@@ -40,6 +41,14 @@ def main(argv):
             if u:
                 s.delete(u)
             print(f"web user {argv[2]} {'deleted' if u else 'not found'}")
+        elif argv == ["verify"]:
+            from app import verify
+            rid = verify.run(user="local")
+            from app.core.models import ToolRun
+            s.expire_all()
+            sm = s.get(ToolRun, rid).summary
+            print(f"{rid}: {sm['results']} results {sm['by_status']}; {sm['findings']} failing subjects, {sm['fixed']} fixed")
+            print("checks:", sm["checks"])
         elif argv[:1] == ["audit"]:
             n = int(argv[1]) if len(argv) > 1 else 20
             for a in reversed(s.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(n)).all()):

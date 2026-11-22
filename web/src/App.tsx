@@ -245,6 +245,7 @@ function RunButtons({ reload, guard }: { reload: () => void; guard: (p: Promise<
     <>
       <button className={btn} onClick={() => run("erc")}>Run ERC</button>
       <button className={btn} onClick={() => run("drc")}>Run DRC</button>
+      <button className={btn} onClick={() => run("verify")}>Verify</button>
       {msg && <span className="text-xs text-zinc-500" aria-live="polite">{msg}</span>}
     </>
   );

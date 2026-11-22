@@ -255,6 +255,7 @@ def feed(lookups: bool = False, limit: int = 100, u=Depends(user), s=Depends(db)
         items.append({"kind": "note" if f.severity == "info" else "finding", "scope": f.scope,
                       "target": f"finding:{f.id}", "id": f.id, "verdict": f.verdict, "severity": f.severity,
                       "status": f.status, "check_id": f.check_id, "title": f.title, "note": f.note, "source": f.source,
+                      "group": "rule" if f.source == "rule" else None,  # shown collapsed under the verify run
                       "evidence": [e.model_dump(exclude_none=True) for e in services.finding_evidence(s, f)],
                       "refs": f.refs, "nets": [] if f.locations else f.nets, "locations": len(f.locations or []),
                       "user": None, "at": f.created_at})
@@ -269,7 +270,7 @@ def feed(lookups: bool = False, limit: int = 100, u=Depends(user), s=Depends(db)
         items.append({"kind": "check_result", "target": f"check_result:{r.id}", "id": r.check_id, "verdict": r.verdict,
                       "check_id": r.check_id, "title": r.summary, "evidence": r.evidence, "refs": [], "nets": [],
                       "user": r.user, "via": r.via, "at": r.at, "runs": n_cr[r.check_id]})
-    for kind in ("erc", "drc"):
+    for kind in ("erc", "drc", "verify"):
         runs = [t for t in s.scalars(select(ToolRun).where(ToolRun.kind == kind).order_by(ToolRun.created_at.desc()))
                 if not auth.is_test_user(t.user)]
         done = [t for t in runs if t.status == "done"]
@@ -281,7 +282,7 @@ def feed(lookups: bool = False, limit: int = 100, u=Depends(user), s=Depends(db)
                           "verdict": services.run_verdict(t.summary) if fin else "NEEDS-REVIEW",
                           "title": services.run_line(kind, t) if fin else f"{kind.upper()} {t.status}",
                           "evidence": [{"label": "TOOL-VERIFIED", "tool": kind, "run_id": t.id}] if fin else [],
-                          "detail": services.run_view(t) if fin else None, "refs": [], "nets": [], "user": t.user,
+                          "detail": services.run_view(t) if fin and kind != "verify" else None, "refs": [], "nets": [], "user": t.user,
                           "at": t.finished_at or t.created_at, "runs": len(done)})
     if lookups:
         for a in s.scalars(select(AuditLog).where(AuditLog.tool.in_(LOOKUP_TOOLS), ~AuditLog.user.startswith(auth.TEST_PREFIX),
@@ -320,7 +321,7 @@ def review(target: str, body: Review, u=Depends(user), s=Depends(db)):
 
 @app.post("/api/runs/{kind}")
 def start_run(kind: str, u=Depends(user), s=Depends(db)):
-    if kind not in ("erc", "drc"):
+    if kind not in ("erc", "drc", "verify"):
         raise HTTPException(404)
     job = enqueue_once(s, kind, user=u)
     if job is None:

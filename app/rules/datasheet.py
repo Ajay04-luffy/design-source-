@@ -177,6 +177,7 @@ def datasheet_pins(ctx, rule):
                           check_ids=group.get("checks", []), refs=[refs[0]] + same, evidence=ev, detail=detail))
         for r in others:
             s2, msg2, ev2, d2 = check_part(ctx.root, m, r)
+            d2["related_checks"] = group.get("related", [])
             out.append(Result(rule.id, s2, msg2, check_ids=group.get("checks", []), refs=[r],
                               evidence=[ctx.tool(f"netlist: {r} pins")] + ev2, detail=d2))
     return out

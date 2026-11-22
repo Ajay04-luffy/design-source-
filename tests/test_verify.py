@@ -1,0 +1,61 @@
+"""Verification run: results stored, mapped checks rolled up, one finding per failing subject (re-run updates, gone -> FIXED)."""
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+
+from app import auth, verify
+from app.core.models import Check, Finding, RuleResult, ToolRun
+from app.rules.engine import Result
+
+
+def test_check_status_worst_wins_and_needs_every_mapped_rule():
+    p = Result("a", "PASS", "", check_ids=["X-1"])
+    f = Result("b", "FAIL", "", check_ids=["X-1"])
+    assert verify.check_status("X-1", {"rules": ["a", "b"]}, [p, f]) == "FAIL"
+    assert verify.check_status("X-1", {"rules": ["a"]}, [p]) == "PASS"
+    assert verify.check_status("X-1", {"rules": ["a", "b"]}, [p]) == "NEEDS-REVIEW"  # rule b produced nothing for it
+    assert verify.check_status("X-1", {"rules": ["a"]}, []) == "NEEDS-REVIEW"
+
+
+def test_board_level_fingerprints_differ():
+    a, b = Result("erc_attention", "FAIL", "ERC pin_not_driven: 3"), Result("erc_attention", "FAIL", "ERC power_pin_not_driven: 1")
+    assert a.fingerprint != b.fingerprint
+
+
+@pytest.fixture(scope="module")
+def verified(ingested):
+    from app.core.db import session
+    with session() as s:  # one stale rule finding (must become FIXED) and one FIXED that fails again (must reopen)
+        s.merge(Finding(id="R-stale", source="rule", title="gone", severity="high", verdict="FAIL", status="OPEN"))
+        reopen = verify.finding_id("track_current|F13,J55|USBA1_VBUS")
+        s.merge(Finding(id=reopen, source="rule", title="old", severity="high", verdict="FAIL", status="FIXED"))
+    first = verify.run(user="test-verify")
+    return first, verify.run(user="system"), reopen  # a non-test user, so the run shows in the feed
+
+
+def test_verify_stores_results_rolls_up_and_keeps_findings(verified, db):
+    first, second, reopen = verified
+    r = db.get(ToolRun, second)
+    assert r.status == "done" and r.summary["results"] == db.scalar(select(func.count()).select_from(RuleResult).where(RuleResult.run_id == second))
+    assert r.summary["checks"]["PWR-05"] == "PASS" and db.get(Check, "PWR-05").status == "PASS"
+    assert db.get(Check, "PWR-02").status == "NEEDS-REVIEW"  # human check: untouched
+    assert all(x.evidence for x in db.scalars(select(RuleResult).where(RuleResult.run_id == second, RuleResult.status == "PASS")))
+    rule = db.scalars(select(Finding).where(Finding.source == "rule", Finding.status != "FIXED")).all()
+    assert len(rule) == r.summary["findings"] > 0 and all(f.verdict == "FAIL" and f.evidence for f in rule)
+    assert db.get(Finding, "R-stale").status == "FIXED" and db.get(Finding, reopen).status == "OPEN"
+    assert r.summary["fixed"] == 0  # the second run found nothing new to fix: re-runs update, never duplicate
+
+
+def test_feed_collapses_rule_findings_under_the_verify_run(verified):
+    from app.api import app
+    from app.core.db import session
+    with session() as s:
+        auth.set_password(s, "prof", "a long enough password")
+    with TestClient(app, base_url="https://testserver") as c:
+        c.post("/api/login", json={"name": "prof", "password": "a long enough password"}, headers={"cf-connecting-ip": "192.0.2.60"})
+        feed = c.get("/api/feed").json()
+        assert c.post("/api/runs/verify").status_code == 200
+    run = next(i for i in feed if i["kind"] == "tool_run" and i["id"] == verified[1])
+    assert run["title"].startswith("VERIFY:") and run["verdict"] == "FAIL" and run["evidence"][0]["run_id"] == verified[1]
+    rule = [i for i in feed if i.get("source") == "rule"]
+    assert rule and all(i["group"] == "rule" for i in rule)

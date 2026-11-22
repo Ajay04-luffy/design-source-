@@ -11,28 +11,34 @@ export default function Feed({ items, onSelect, selected, reload }: {
   reload: () => void;
 }) {
   const notes = items.filter((i) => i.kind === "note");
-  const rest = items.filter((i) => i.kind !== "note");
+  const rule = items.filter((i) => i.group === "rule");
+  const rest = items.filter((i) => i.kind !== "note" && i.group !== "rule");
+  const verify = rest.find((i) => i.kind === "tool_run" && i.id.startsWith("verify-"));
+  const group = (title: string, list: FeedItem[]) =>
+    list.length > 0 && (
+      <li key={title}>
+        <details className="rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+          <summary className="cursor-pointer text-zinc-600 dark:text-zinc-400">{title} ({list.length})</summary>
+          <ol className="mt-2 space-y-2">
+            {list.map((i) => (
+              <li key={i.id}>
+                <Card i={i} active={selected === i.target} onSelect={onSelect} reload={reload} />
+              </li>
+            ))}
+          </ol>
+        </details>
+      </li>
+    );
   return (
     <ol className="space-y-2">
-      {rest.map((i) => (
+      {rest.flatMap((i) => [
         <li key={`${i.kind}:${i.id}:${i.at}`}>
           {i.kind === "lookup" ? <Lookup i={i} /> : <Card i={i} active={selected === i.target} onSelect={onSelect} reload={reload} />}
-        </li>
-      ))}
-      {notes.length > 0 && (
-        <li>
-          <details className="rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
-            <summary className="cursor-pointer text-zinc-600 dark:text-zinc-400">Ingest notes ({notes.length})</summary>
-            <ol className="mt-2 space-y-2">
-              {notes.map((i) => (
-                <li key={i.id}>
-                  <Card i={i} active={selected === i.target} onSelect={onSelect} reload={reload} />
-                </li>
-              ))}
-            </ol>
-          </details>
-        </li>
-      )}
+        </li>,
+        i === verify && group("Rule findings", rule),
+      ])}
+      {!verify && group("Rule findings", rule)}
+      {group("Ingest notes", notes)}
       {!items.length && <li className="text-sm text-zinc-500">Nothing in the feed yet.</li>}
     </ol>
   );

@@ -32,6 +32,7 @@ export type FeedItem = {
   title: string;
   note?: string;
   source?: string;
+  group?: string | null;
   evidence: Evidence[];
   refs: string[];
   nets: string[];

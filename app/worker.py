@@ -32,7 +32,14 @@ def claim():
 def execute(kind, payload):
     if kind in ("erc", "drc"):
         from app import kicad_runs
-        return kicad_runs.run(kind, user=payload.get("user", "system"))
+        rid = kicad_runs.run(kind, user=payload.get("user", "system"))
+        if kind == "erc":  # erc_attention reads the latest ERC run
+            with session() as s:
+                enqueue_once(s, "verify", user=payload.get("user", "system"))
+        return rid
+    if kind == "verify":
+        from app import verify
+        return verify.run(user=payload.get("user", "system"))
     if kind == "ingest":
         from app.ingest.run import ingest
         ingest(with_docs=payload.get("docs", False))
