@@ -46,4 +46,5 @@ UPGRADES = [
     "DROP TABLE IF EXISTS review_action",
     "ALTER TABLE finding ADD COLUMN IF NOT EXISTS scope varchar(8) DEFAULT 'parts'",
     "ALTER TABLE finding ADD COLUMN IF NOT EXISTS locations json DEFAULT '[]'",
+    "ALTER TABLE job ALTER COLUMN kind TYPE varchar(24)",
 ]

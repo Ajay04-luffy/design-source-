@@ -2,6 +2,7 @@
 Passives come from their netlist values; semiconductors and ICs through app/sim/model_map.yaml (vendor or behavioral,
 never silently faked). Every net that also reaches a part outside the selection is a boundary: the scenario must bind
 it (a source, a load or "open"), or extraction is refused naming the unbound nets."""
+import random
 import re
 
 from app.rules.graph import GND
@@ -9,6 +10,7 @@ from app.rules.values import parse_value
 from app.sim import models
 
 PASSIVE = {"R": "R", "C": "C", "L": "L"}
+DEFAULT_TOL = {"R": 0.01, "C": 0.10, "L": 0.20}  # used only when the value text prints no %, and then named as an ESTIMATE
 
 
 class Unbound(ValueError):
@@ -33,9 +35,17 @@ def binding_line(i, net, b):
     return f"{kind}B{i} {node(net)} 0 {val}"
 
 
-def extract(m, refs, bindings=None):
-    """-> {"netlist": text (no analysis), "files": {name: text}, "models": [model ids], "nodes": {net: node}}."""
+def tolerance(letter, value_text):
+    t = re.search(r"(\d+(?:\.\d+)?)\s*%", value_text or "")
+    return (float(t.group(1)) / 100, None) if t else (DEFAULT_TOL[letter], f"ESTIMATE: {letter} tolerance ±{DEFAULT_TOL[letter]:.0%} where the value prints none")
+
+
+def extract(m, refs, bindings=None, seed=None):
+    """-> {"netlist": text (no analysis), "files": {name: text}, "models": [model ids], "nodes": {net: node},
+    "sources": {net: binding source name}, "estimates": [...]}. With a seed, every passive is drawn uniformly
+    within its tolerance (Monte Carlo); the draw is reproducible from the seed."""
     bindings = dict(bindings or {})
+    rng, est = (random.Random(seed) if seed is not None else None), []
     refs = list(dict.fromkeys(refs))
     missing = [r for r in refs if r not in m.parts]
     if missing:
@@ -51,6 +61,11 @@ def extract(m, refs, bindings=None):
             v = parse_value(part["value"])
             if v is None:
                 raise ValueError(f"{ref}: value {part['value']!r} is not a plain {letter} value")
+            if rng:
+                tol, note = tolerance(letter, part["value"])
+                v *= 1 + tol * rng.uniform(-1, 1)
+                if note and note not in est:
+                    est.append(note)
             lines.append(f"{PASSIVE[letter]}{ref} {node(pins[0]['net'])} {node(pins[1]['net'])} {v:g}")
             continue
         mid = models.for_part(part["value"])
@@ -82,10 +97,12 @@ def extract(m, refs, bindings=None):
     unbound = [n for n in boundary if n not in bindings]
     if unbound:
         raise Unbound(f"boundary nets need a binding (source, load or open): {', '.join(unbound)}")
+    sources = {}
     for i, (net, b) in enumerate(sorted(bindings.items())):
         line = binding_line(i, net, b)
         if line:
             lines.append(line)
+            sources[net] = line.split()[0]
     head = [f".include {name}" for name in files]
     return {"netlist": "\n".join(head + lines) + "\n", "files": files, "models": used,
-            "nodes": {n: node(n) for n in sorted(nets | set(bindings))}}
+            "nodes": {n: node(n) for n in sorted(nets | set(bindings))}, "sources": sources, "estimates": est}

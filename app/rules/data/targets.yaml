@@ -1,0 +1,10 @@
+# Design targets: limits no datasheet states, each with its reason. A target becomes a requirement only after
+# the reviewer approves it in the web app (Targets); until then results against it are NEEDS-REVIEW.
+- id: buck_phase_margin
+  limit: {min: 45, unit: deg}
+  applies_to: "loop gain of the externally compensated bucks (TPS54560: U7, U8, U9, U13)"
+  reason: "Common design practice for a well-damped load-step response; the TPS54560 datasheet gives the loop parameters but no required margin."
+- id: buck_output_ripple
+  limit: {max_pct_of_vout: 1.0}
+  applies_to: "output ripple of the bucks, peak to peak"
+  reason: "No consumer on these rails states a ripple limit in its datasheet; 1 % of Vout is a conventional budget."

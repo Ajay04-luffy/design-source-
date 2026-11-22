@@ -248,11 +248,25 @@ class AuthFailure(Base):
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
 
 
+class Scenario(Base):
+    """A simulation scenario spec (app.sim.scenario.Scenario): draft until confirmed; an edit makes a new draft."""
+    __tablename__ = "scenario"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    spec: Mapped[dict] = mapped_column(JSON)
+    spec_hash: Mapped[str] = mapped_column(String(16))
+    state: Mapped[str] = mapped_column(String(12), default="draft")  # draft | confirmed
+    created_by: Mapped[str] = mapped_column(String(64))
+    confirmed_by: Mapped[str | None] = mapped_column(String(64))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Job(Base):
     """Postgres-backed queue (worker uses SELECT ... FOR UPDATE SKIP LOCKED)."""
     __tablename__ = "job"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    kind: Mapped[str] = mapped_column(String(16))  # ingest | erc | drc
+    kind: Mapped[str] = mapped_column(String(24))  # ingest | erc | drc | verify | sim
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     status: Mapped[str] = mapped_column(String(16), default="queued", index=True)
     error: Mapped[str | None] = mapped_column(Text)

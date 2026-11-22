@@ -21,6 +21,14 @@ def enqueue_once(s, kind, **payload):
     return j.id
 
 
+def enqueue(s, kind, **payload):
+    """Queue a job unconditionally (simulations: several scenarios may wait at once)."""
+    j = Job(kind=kind, payload=payload)
+    s.add(j)
+    s.flush()
+    return j.id
+
+
 def claim():
     with session() as s:
         j = s.scalar(select(Job).where(Job.status == "queued").order_by(Job.id).with_for_update(skip_locked=True).limit(1))
@@ -37,6 +45,9 @@ def execute(kind, payload):
             with session() as s:
                 enqueue_once(s, "verify", user="system")
         return rid
+    if kind == "sim":
+        from app.sim.execute import execute as run_sim
+        return run_sim(payload["scenario"], user=payload.get("user", "system"))
     if kind == "verify":
         from app import verify
         return verify.run(user=payload.get("user", "system"))
