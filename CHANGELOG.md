@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-23: Owner-supplied documents, KO-19, KO-20
+- **Filed:** UM10204 (`docs/UM10204.pdf`, treated as a vendor document), MAX31856 (U32/U33), Molex 43045-0412 (J5–J14, J53) and 67643-0910 (J55/J56). INDEX.csv has no MISSING rows left. Re-ingested with documents.
+- **I²C:** `i2c_pullup` cites UM10204 Table 10 (p.48) and the 0.8473 × RC formula (p.55). DSI_SDA/SCL became PASS (65 ns vs 300 ns, 78 % margin). I2C_SDA/SCL stay NEEDS-REVIEW (the AT24C32 capacitance is specified at Vcc = 5 V). Mutation 3 (100k pull-up) is now a FAIL. No check status changed.
+- **TMP-05:** the MAX31856 pins all match, but the pinout page says only "TSSOP" (no pin count), so the result stays NEEDS-REVIEW.
+- **KO-19** (U4 OV trip 49.8–55.3 V worst case vs the 50 V setting) and **KO-20** (brake trip worst case 54.7 V vs the TMC5160's 55 V operating maximum; absolute maximum 60 V).
+- `get_block` lists checks as id + status (type via `list_checks`), so it stays under the size budget.
+
 ## 2026-11-23: Simulations page, roles and the layout workflow (before Phase 4)
 - **Simulations page** (`/sims`, top-bar link): every scenario with checks, status (draft / confirmed / run), verdict, models (vendor/behavioral), author and time; filter by check and block.
 - **New simulation from a bench template:** hot-swap inrush and short, buck start-up, load step and loop, brake trip, gate drive. Each opens as a draft for the usual confirm-and-run. The ideal-diode template is listed as unavailable: there's no usable LM74700 model.

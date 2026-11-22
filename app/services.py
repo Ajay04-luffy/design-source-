@@ -239,7 +239,7 @@ def get_block(s, key):
             "parts_by_value": [{"value": val, "refs": refs} for val, refs in by_value.items()],
             "rails": b.rails, "interfaces": [{"block": o, "nets": ns} for o, ns in b.interfaces.items()],
             # ids only: the full text of any check is one get_check call away, and the list must not be trimmed
-            "checks": [{"id": c.id, "type": c.type, "status": c.status} for c in checks],
+            "checks": [{"id": c.id, "status": c.status} for c in checks],  # type via list_checks/get_check (size budget)
             "findings": [{"id": f.id, "verdict": f.verdict, "short_title": short_title(f.title)} for f in fs]}
     return fit(Envelope(verdict="INFO", summary=f"Block {key} ({b.title}): {len(b.refs)} parts, {len(b.rails)} rails, "
                                                  f"{len(checks)} checks, {len(fs)} findings",

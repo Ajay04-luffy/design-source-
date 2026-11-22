@@ -60,14 +60,13 @@ def test_i2c_pullup_100k_fails_2k2_passes(board):
     res = {r.nets[0]: r for r in run(board, "i2c_pullup")}
     sda = res["I2C_SDA"]  # U12's 8 pF is specified at Vcc = 5.0 V and 25 °C; U12 runs on 3.3 V
     assert sda.status == "NEEDS-REVIEW" and sda.margin >= 0.3 and "Vcc = 5.0V: not met" in sda.message
-    dsi = res["DSI_SDA"]  # no conditioned capacitance there, but the 300 ns limit itself is not cited (UM10204 not in docs/)
-    assert dsi.status == "NEEDS-REVIEW" and "requirement not cited" in dsi.message and "UM10204" in dsi.message
-    assert all(r.status != "PASS" for r in res.values())
+    dsi = res["DSI_SDA"]  # no conditioned capacitance; the 300 ns limit is cited from UM10204 Table 10
+    assert dsi.status == "PASS" and dsi.margin >= 0.3
+    assert any(e.file == "docs/UM10204.pdf" and e.label == "DATASHEET-CITED" for e in dsi.evidence)
     m2 = copy.deepcopy(board)
     m2.parts["R73"]["value"] = "100k"
     r = {x.nets[0]: x for x in run(m2, "i2c_pullup")}["I2C_SDA"]
-    # 2.7 us is far over any I2C mode, but the limit itself is uncited until UM10204 is in docs/ (owner rule): not a FAIL
-    assert r.status == "NEEDS-REVIEW" and r.detail["rise_ns"] > 1000 and "would fail" in r.message
+    assert r.status == "FAIL" and r.detail["rise_ns"] > 1000  # 2.7 us is over every UM10204 mode
 
 
 def pcb_model(width, layer="F.Cu", zone=False, pad_mm=(6.5, 3.0)):

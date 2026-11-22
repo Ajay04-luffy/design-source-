@@ -33,7 +33,9 @@ pin_capacitance_pf:   # per I2C pin, cited
 
 # Not in the repo, therefore named estimates/assumptions in every result that uses them:
 i2c_assumptions:
-  rise_time_ns: {fast: 300, standard: 1000}   # I2C spec (NXP UM10204) is not in the repo
+  rise_time_ns: {fast: 300, standard: 1000}   # NXP UM10204 Table 10
+  rise_time_cite: {file: docs/UM10204.pdf, page: 48, match: exact, excerpt: "tr rise time of both SDA and SCL signals - 1000 20 300 - 120 ns"}
+  formula_cite: {file: docs/UM10204.pdf, page: 55, match: exact, excerpt: "T = t2 − t1 = 0.8473 × RC"}
   mode: fast                                  # bus speed is set in firmware; the stricter mode is assumed
   trace_pf_per_mm: 0.1
   unknown_pin_pf: 10                          # connector / device without cited capacitance

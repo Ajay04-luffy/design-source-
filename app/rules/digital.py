@@ -137,11 +137,12 @@ def i2c_pullup(ctx, rule):
             ups = [c for c in pulls(m, line, max_hops=1) if c[2] == "up"]
             if not ups:
                 continue  # no on-board pull-up (internal pulls are pull_resistors' business)
-            est = [f"ESTIMATE: I2C {a['mode']}-mode rise-time limit {limit} ns (I2C specification, not in the repo)",
-                   f"ESTIMATE: bus speed assumed {a['mode']}-mode (set in firmware)"]
+            est = [f"ESTIMATE: bus speed assumed {a['mode']}-mode (set in firmware), so the {limit} ns limit applies"]
             rs = [parse_value(m.parts[c[0][0]]["value"]) * (1 + r_tol(m, c[0][0], est)) for c in ups]
             r = 1 / sum(1 / x for x in rs)  # parallel pull-ups
-            cpf, ev, conds = 0.0, [ctx.tool(f"netlist: {line} pull-up {', '.join(c[0][0] + ' ' + m.parts[c[0][0]]['value'] for c in ups)}")], []
+            cpf, conds = 0.0, []
+            ev = [ctx.tool(f"netlist: {line} pull-up {', '.join(c[0][0] + ' ' + m.parts[c[0][0]]['value'] for c in ups)}"),
+                  data.citation(a["rise_time_cite"]), data.citation(a["formula_cite"])]
             for p in m.pins_on(line):
                 if p["ref"].startswith(("R", "TP")):
                     continue
@@ -163,8 +164,6 @@ def i2c_pullup(ctx, rule):
                               f"{line}: rise time {tr:.0f} ns (R {r/1e3:.2f} k worst case, C {cpf:.0f} pF) vs {limit} ns; margin {mg:.0%}",
                               refs=[c[0][0] for c in ups], nets=[line], evidence=ev, estimates=est, margin=round(mg, 4),
                               detail={"rise_ns": round(tr, 1), "r_ohm": round(r), "c_pf": round(cpf, 1), "trace_mm": round(length, 1),
-                                      "conditions": conds,
-                                      # the 300 ns limit is the I2C specification, which is not in docs/ yet
-                                      "uncited_requirement": [f"I2C {a['mode']}-mode rise time {limit} ns (NXP UM10204 not in docs/)"]},
+                                      "conditions": conds},
                               fix=None if tr <= limit else f"lower the pull-up on {line} (rise time {tr:.0f} ns > {limit} ns)"))
     return out

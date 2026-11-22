@@ -173,3 +173,28 @@
     - {label: TOOL-VERIFIED, tool: xcheck, run_id: xcheck-20261122-183222-3301, excerpt: "board circuit: the syntax-translated vendor TPS2493 could not run (timestep too small at enable); behavioral model decides (estimate)"}
     - {label: TOOL-VERIFIED, tool: xcheck, run_id: xcheck-20261122-183229-85a6, excerpt: "reduced bench (TI IRF540NS, 10 uF, 1 ohm): power-limit peak vendor 82.9 W vs behavioral 83.75 W (1.0 %): supporting evidence only"}
     - {label: DATASHEET-CITED, file: docs/datasheets/Q3_IPB033N10N5LF_C536498.pdf, page: 6, match: exact, excerpt: "Diagram3:Safeoperatingarea"}
+
+- id: KO-19
+  check_id: PWR-11
+  title: "U4 VMOT over-voltage trip can be as low as 49.8 V worst case, below the 50 V supply setting (nominal 52.5 V): at the low corner the hot-swap would switch VMOT off at its own supply voltage"
+  severity: high
+  verdict: NEEDS-REVIEW
+  refs: [U4, R20, R21, R22]
+  nets: [VMOT]
+  note: "Worst case over every input corner: OV threshold 1.31-1.39 V (TPS2493 p.4), resistors at their tolerance, diode drop 0.3-0.7 V (estimate). Range 49.76-55.27 V. The low corner is under the 50 V setting, and the high corner is above the TMC5160's 55 V operating maximum. The 50 V comes from the pending design target vmot_window; it stays NEEDS-REVIEW until the reviewer approves it. Fix: move the OV divider so the worst case sits inside 50-55 V, or lower the supply setting."
+  evidence:
+    - {label: TOOL-VERIFIED, tool: verify, run_id: verify-20261122-205826-2221, excerpt: "VMOT over-voltage turn-off (OV rising): 52.48 V nominal, worst case 49.76–55.27 V; check text says 52.5 V vs ≥ 50 and ≤ 55 V; would fail (design target vmot_window pending)"}
+    - {label: DATASHEET-CITED, file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 4, match: exact, excerpt: "OV rising 1.31 1.35 1.39 V"}
+
+- id: KO-20
+  check_id: PWR-16
+  title: "Brake clamp trip worst case 54.7 V, only 0.3 V under the TMC5160's 55 V operating maximum for VS (absolute maximum 60 V with an inductive load)"
+  severity: medium
+  verdict: NEEDS-REVIEW
+  refs: [U5, U6, Q7, U14]
+  nets: [VMOT]
+  note: "Simulation (estimate: behavioral TL431, LM393 and MMBTA06 models, each validated on one cited figure; resistor and capacitor tolerances in 11 variants): trip 53.87 V nominal, 52.81-54.69 V worst case. The 55 V is the operating maximum ('Operational Range', TMC5160 datasheet §28.1, p.120: Supply voltage for motor and bridge VVS 10..55 V). The absolute maximum is 60 V (§27, p.120: Supply voltage operating with inductive load VVS, VVSA -0.5..60 V). Between 55 and 60 V the part is outside its operating range but within its absolute rating. Reviewer: decide whether 0.3 V of margin to the operating maximum is enough, or lower the trip."
+  evidence:
+    - {label: TOOL-VERIFIED, tool: sim, run_id: sim-20261122-184221-8a04, excerpt: "PWR-16 brake clamp trip (VMOT rising): trip_up 52.81–54.69 V over 11 variants, nominal 53.87 V"}
+    - {label: DATASHEET-CITED, file: docs/datasheets/U14_TMC5160A-TA-T_C516354.pdf, page: 120, match: exact, excerpt: "Supply voltage for motor and bridge VVS 10 55 V"}
+    - {label: DATASHEET-CITED, file: docs/datasheets/U14_TMC5160A-TA-T_C516354.pdf, page: 120, match: exact, excerpt: "Supply voltage operating with inductive load VVS, VVSA -0.5 60 V"}

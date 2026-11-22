@@ -99,6 +99,8 @@ def plan(root):
     out.append((dict(kind="cm5", file="hw/ref/cm5-datasheet.pdf", mpn="CM5", refs=["J57", "J58"],
                      manufacturer="Raspberry Pi", index_check="owner-supplied CM5 datasheet", match="exact",
                      licensed_private=True), ("pdf", D("hw/ref/cm5-datasheet.pdf"))))
+    out.append((dict(kind="standard", file="docs/UM10204.pdf", mpn="UM10204", manufacturer="NXP", index_check="owner-supplied I2C-bus specification, Rev. 4",
+                     match="exact", licensed_private=True), ("pdf", D("docs/UM10204.pdf"))))
     for rel, kind in (("docs/Schematic-Validation-Manual.pdf", "manual"), ("docs/Schematic-all-sheets.pdf", "sheets_pdf")):
         out.append((dict(kind=kind, file=rel, licensed_private=False), ("pdf", D(rel))))
     for rel in ("README.md", "docs/Board-Stackup.md"):

@@ -37,7 +37,7 @@ class Evidence(BaseModel):
         return self
 
 
-VENDOR_DOCS = ("docs/datasheets/", "hw/ref/")
+VENDOR_DOCS = ("docs/datasheets/", "hw/ref/", "docs/UM10204.pdf")  # vendor documents; UM10204 = NXP I2C specification
 PROOF = ("TOOL-VERIFIED", "DATASHEET-CITED")  # labels that can support a PASS
 
 

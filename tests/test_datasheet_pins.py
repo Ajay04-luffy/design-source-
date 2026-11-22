@@ -52,7 +52,7 @@ def test_q3_q6_package_mismatch_never_passes(m):
         assert "TO263-2" in msg and "263-3" in msg  # footprint TO-263-2 vs datasheet PG-TO 263-3
 
 
-@pytest.mark.parametrize("ref,reason", [("U32", "no datasheet loaded"), ("U37", "no searchable text"),
+@pytest.mark.parametrize("ref,reason", [("U32", "does not name the footprint's package"), ("U37", "no searchable text"),
                                          ("U38", "series-level"), ("U11", "multi-page")])
 def test_missing_image_only_series_and_large_parts_need_review(m, ref, reason):
     st, msg, _, _ = check_part(DESIGN_SOURCE, m, ref)

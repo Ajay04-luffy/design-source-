@@ -116,7 +116,7 @@ def test_seed_index_and_lock_excerpts_hold():
     idx = list(csv.DictReader(open(os.path.join(SRC, "docs/datasheets/INDEX.csv"), encoding="utf-8")))
     check = {r["reference"].split(",")[0]: r["check"] for r in idx}
     assert "series" in check["Y1"] and "series" in check["Y2"] and "series" in check["F3"] and "series" in check["F12"]
-    assert sum("MISSING" in r["check"] for r in idx) == 3
+    assert sum("MISSING" in r["check"] for r in idx) == 0  # J5/J55/U32 supplied by the owner on 23 Nov
     lock = list(csv.DictReader(open(os.path.join(SRC, ".pcba-workflow/sourcing-lock.csv"), encoding="utf-8")))
     row = {r["reference"].split(",")[0]: r for r in lock}
     assert row["Q3"]["status"] == "USER_REVIEW" and "TO-263-3" in row["Q3"]["evidence_url"]

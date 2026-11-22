@@ -11,3 +11,4 @@ __MACOSX/
 *.kicad_prl
 .playwright-cli/
 web/dist/
+/incoming-docs/

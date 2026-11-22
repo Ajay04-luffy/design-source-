@@ -163,6 +163,7 @@ Code under `app/`, `tests/` and `docs/` is bind-mounted, so restart a service to
 - **Design targets** (`targets.yaml`, each with a reason) need the reviewer's approval in the web app (`TARGET_APPROVERS`, default harsha; append-only records). A FAIL against an unestablished limit is NEEDS-REVIEW "would fail"; the mutation judge ranks that above a plain NEEDS-REVIEW.
 - **Re-calculate formulas** (`defs/formulas.yaml`, `calc:formula`): worst case at every corner of cited/netlist/estimated inputs; the check-text number is information only. Regulated rails use the regulator's worst case in power_pin_rail.
 - **DRV-07:** the TMC5160 drives the bridge FETs directly (not the UCC27524).
+- **UM10204** (NXP I²C specification, owner-supplied) is at `design-source/docs/UM10204.pdf` and counts as a vendor document (`VENDOR_DOCS`), so I²C rise-time limits are DATASHEET-CITED. The bus mode stays an estimate.
 
 ### Phase 2 decisions
 - **Rules run on the KiCad sources, not on `schematic-reference.json`** (which is generated from the schematic), so a bug injected into the files reaches them. `build_model` takes about 3 s.

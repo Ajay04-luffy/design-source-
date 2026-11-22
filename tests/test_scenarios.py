@@ -117,3 +117,4 @@ def test_expression_probe_and_model_override(db):
         bad["refs"].append("U2")
         bad["models"] = {"U2": "NOPE"}
         service.create(db, bad, "test-sim")
+

@@ -131,8 +131,8 @@ def test_overview_erc_drc_breakdown(tools_db):  # 2
 def test_overview_findings_evidence_and_split(tools_db):  # 3
     env = call("design_overview")
     d = env.data
-    assert len(d["open_findings"]) == 18 and len(d["notes"]) == 4  # KO-01..KO-18
-    assert "18 open findings + 4 notes" in env.summary
+    assert len(d["open_findings"]) == 20 and len(d["notes"]) == 4  # KO-01..KO-20
+    assert "20 open findings + 4 notes" in env.summary
     ev = {f["id"]: f["evidence"] for f in d["open_findings"]}
     assert ev["KO-03"] == "DATASHEET-CITED hw/ref/cm5-datasheet.pdf p. 20 (exact match)"
     assert ev["KO-01"] == "TOOL-VERIFIED drc drc-test"
@@ -218,10 +218,10 @@ def test_get_component_image_only_datasheet(tools_db):
     assert "image-only" in env.explain_to_user and any(f["id"] == "KO-08" for f in env.data["findings"])
 
 
-def test_get_component_missing_datasheet(tools_db):
+def test_get_component_owner_supplied_datasheet(tools_db):  # U32 was "missing" until the owner supplied it (23 Nov)
     env = call("get_component", {"refdes": "U32"})
-    assert env.data["datasheets"][0]["text_status"] == "missing"
-    assert "No datasheet is loaded for MAX31856MUD+T" in env.explain_to_user
+    ds = env.data["datasheets"][0]
+    assert ds["text_status"] == "ok" and ds["match"] == "exact" and ds["file"].endswith("U32_MAX31856MUD-T_C2653162.pdf")
 
 
 def test_get_net_cm5_3v3_cites_cm5_p20(tools_db):
@@ -352,10 +352,10 @@ def test_record_finding_append_only_and_attributed(tools_db, db):
 
 def test_list_findings_filters_and_pages(tools_db):
     d = call("list_findings", {"source": "preloaded"}).data
-    assert d["total"] == 18 and all(f["source"] == "preloaded" for f in d["findings"])
+    assert d["total"] == 20 and all(f["source"] == "preloaded" for f in d["findings"])
     assert call("list_findings", {"check_id": "CM5-09"}).data["findings"][0]["id"] == "KO-03"
     p2 = call("list_findings", {"source": "preloaded", "page": 2}).data  # 20 per page: 18 fit on page 1
-    assert p2["total"] == 18 and p2["page"] == 2 and p2["findings"] == []
+    assert p2["total"] == 20 and p2["page"] == 2 and p2["findings"] == []
     ko17 = call("list_findings", {"check_id": "PWR-05"}).data["findings"]
     assert [f["id"] for f in ko17] == ["KO-17"] and ko17[0]["verdict"] == "NEEDS-REVIEW"
 
