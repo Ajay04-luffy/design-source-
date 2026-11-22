@@ -5,6 +5,7 @@ import functools
 import glob
 import json
 import os
+import re
 import subprocess
 
 import pytest
@@ -14,7 +15,8 @@ from pypdf import PdfReader
 from app.core.db import DESIGN_SOURCE
 from app.rules.data import HERE
 
-norm = lambda s: " ".join((s or "").split())
+CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")  # some PDFs use control characters as space glyphs; ingest strips them too
+norm = lambda s: " ".join(CONTROL.sub("", s or "").split())
 
 
 def cites(node, where=""):
@@ -31,7 +33,9 @@ def cites(node, where=""):
 
 
 DEFS = os.path.join(os.path.dirname(HERE), "defs")
-ALL = [(os.path.basename(f), w, c) for f in sorted(glob.glob(os.path.join(HERE, "*.yaml")) + glob.glob(os.path.join(DEFS, "*.yaml")))
+SIM = os.path.join(os.path.dirname(os.path.dirname(HERE)), "sim")  # model parameters and validation figures
+ALL = [(os.path.basename(f), w, c) for f in sorted(glob.glob(os.path.join(HERE, "*.yaml")) + glob.glob(os.path.join(DEFS, "*.yaml"))
+                                                   + glob.glob(os.path.join(SIM, "*.yaml")))
        for w, c in cites(yaml.safe_load(open(f, encoding="utf-8")))]
 
 

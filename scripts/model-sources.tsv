@@ -1,0 +1,5 @@
+# Vendor SPICE models fetched by scripts/fetch-models.sh (host side). Tab-separated:
+# MPN	zip URL	zip sha256	member (the model file inside the zip)
+TPS2493	https://www.ti.com/lit/zip/slum133b	582b46ea1368e6ef0400ac800dbed1146eea7d5bb4ddb3daeb136348fb7ace88	SLUM133A/TPS2493_PSPICE_TRANS/tps2493.lib
+TPS54560	https://www.ti.com/lit/zip/slvmcu1	e7dbf0f2b5026f18936790dedee28f479eb724ccf19dc7466cf95717a8735883	TPS54560_PSPICE_TRANS/TPS54560_TRANS.LIB
+UCC27524	https://www.ti.com/lit/zip/slum510	9c46593a841647293f45118417a8d6923e54132807c06f77d300bc0212c1598e	UCC27524_PSPICE_TRANS/UCC27524.LIB

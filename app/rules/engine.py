@@ -4,6 +4,7 @@ Guards applied to every result here (not in the rules):
 - no PASS whose verdict rests on a design-note value (detail["design_note_basis"]) or on a requirement that no document
   in the repo states (detail["uncited_requirement"]);
 - no PASS while a cited value's datasheet test condition is not met or not verified (detail["conditions"]);
+- no PASS from a simulation model that has not reproduced its cited datasheet figure (detail["models"], validated);
 - a result that depends on an estimate is NEEDS-REVIEW unless its margin is at least 30 %;
 - per check, the worst result wins."""
 import glob
@@ -110,6 +111,9 @@ def guard(res):
         if open_conds:
             why.append("datasheet condition " + "; ".join(
                 f"{c['text']}: {c['status']}{' – ' + c['design'] if c.get('design') else ''}" for c in open_conds)[:240])
+        unval = [m["id"] for m in d.get("models", []) if not m.get("validated")]
+        if unval:
+            why.append(f"model not validated: {', '.join(unval)}")
         if res.estimates and (res.margin is None or res.margin < ESTIMATE_MIN_MARGIN):
             m = "unknown" if res.margin is None else f"{res.margin:.0%}"
             why.append(f"depends on an estimate and the margin is {m}, below {ESTIMATE_MIN_MARGIN:.0%}")

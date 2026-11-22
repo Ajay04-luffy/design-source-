@@ -1,0 +1,141 @@
+# SPICE model library: which model stands for which part, and how each model is validated.
+# kind: vendor     -> data/models/<dir>/model.lib (fetched by scripts/fetch-models.sh, never committed)
+#       behavioral -> generated here from cited datasheet parameters (every value carries a cite; the excerpt test checks it)
+# Before a model is used for a check it must reproduce one cited datasheet figure within the stated tolerance
+# (app/sim/validate.py, stored as a ToolRun of kind model_validation). A changed model file or parameter invalidates it.
+# Bench settings (ngbehavior, initial conditions, the vendor's own subckt parameters such as FAST) are bench choices
+# and are recorded with each run; model parameters are never edited.
+
+TPS54560:
+  kind: vendor
+  match: TPS54560
+  dir: TPS54560
+  subckt: TPS54560_TRANS
+  ngbehavior: psa
+  validation:
+    figure: reference voltage (FB regulation point, steady state)
+    cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Voltage reference 0.792 0.8 0.808 V"}
+    measure: vfb
+    accept: [0.792, 0.808]
+    tolerance: "datasheet min-max, 0.792-0.808 V"
+    bench_notes: "FAST=1 (vendor parameter: preloads soft-start so the bench settles sooner); VIN 24 V, 140k/10k divider, 12 ohm load"
+    bench: |
+      * TPS54560 validation: FB regulation point
+      .include {lib}
+      VIN VIN 0 24
+      XU BOOT COMP VIN FB 0 RT SW VIN 0 TPS54560_TRANS PARAMS: FAST=1
+      CB BOOT SW 0.1u
+      D1 0 SW dsch
+      .model dsch D(Is=1u Rs=20m N=1 Cjo=200p)
+      L1 SW OUT 15u
+      CO OUT 0 44u
+      RL OUT 0 12
+      RT1 OUT FB 140k
+      RB1 FB 0 10k
+      RT RT 0 243k
+      RC COMP C1 12.4k
+      CC C1 0 15n
+      CHF COMP 0 68p
+      .tran 0.2u 1.2m
+      .control
+      run
+      meas tran vfb AVG v(fb) FROM=1.0m TO=1.2m
+      .endc
+      .end
+
+TPS2493:
+  kind: vendor
+  match: TPS2493
+  dir: TPS2493
+  subckt: TPS2493
+  ngbehavior: psa
+  validation:
+    figure: VREF reference output with the design's PROG divider as load
+    cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "Reference voltage 0 ≤ IVREF ≤ 1 mA 3.9 4 4.1"}
+    measure: vref
+    accept: [3.9, 4.1]
+    tolerance: "datasheet min-max, 3.9-4.1 V (load 36 uA, inside the 0-1 mA condition)"
+    bench_notes: "VCC 24 V, UVEN at 1.65 V (205k/15.1k), OV low; VREF loaded by 100k + 12.4k as on the board"
+    bench: |
+      * TPS2493 validation: VREF
+      .include {lib}
+      VIN VIN 0 24
+      RUV1 VIN UV 205k
+      RUV2 UV 0 15.1k
+      RP1 REF PROG 100k
+      RP2 PROG 0 12.4k
+      CT TIM 0 10n
+      XU REF FLT NC 0 GATE PG PROG TIM VIN IMON VIN UV OUT 0 TPS2493
+      ROUT OUT 0 1k
+      .tran 10u 2m
+      .control
+      run
+      meas tran vref FIND v(ref) AT=2m
+      .endc
+      .end
+
+UCC27524:
+  kind: vendor
+  match: UCC27524
+  dir: UCC27524
+  subckt: UCC27524
+  ngbehavior: psa
+  validation:
+    figure: output rise time into 1.8 nF
+    cite: {file: docs/datasheets/U27_UCC27524DR_C465729.pdf, page: 8, match: exact, excerpt: "Rise time CLOAD = 1.8 nF 7 18"}
+    measure: trise_ns
+    accept: [3.5, 18]
+    tolerance: "half the 7 ns typical up to the 18 ns maximum"
+    bench_notes: "VDD 12 V, 3.3 V input pulse, enables high, 1.8 nF load; 10-90 % of 12 V"
+    bench: |
+      * UCC27524 validation: rise time
+      .include {lib}
+      VDD VDD 0 12
+      VIN INA 0 PULSE(0 3.3 1u 5n 5n 2u 5u)
+      VEN EN 0 5
+      XU INA 0 OUTA OUTB VDD EN EN 0 UCC27524
+      CL OUTA 0 1.8n
+      .tran 0.1n 4u
+      .control
+      run
+      meas tran trise TRIG v(outa) VAL=1.2 RISE=1 TARG v(outa) VAL=10.8 RISE=1
+      let trise_ns = trise * 1e9
+      print trise_ns
+      .endc
+      .end
+
+BSC070N10NS5:
+  kind: behavioral
+  match: BSC070N10NS5
+  subckt: BSC070N10NS5
+  # VDMOS fitted from three cited points: Vth, gfs at 40 A (-> Kp = gfs^2 / 2 Id) and Rds(on) at 10 V (-> Rd);
+  # validated against a point it was NOT fitted to: Rds(on) at Vgs = 6 V.
+  params:
+    vth: {value: 3.0, cite: {file: docs/datasheets/Q4_BSC070N10NS5_C534364.pdf, page: 4, match: exact, excerpt: "Gate threshold voltage VGS(th) 2.2 3.0 3.8"}}
+    gfs: {value: 77, id: 40, cite: {file: docs/datasheets/Q4_BSC070N10NS5_C534364.pdf, page: 4, match: exact, excerpt: "Transconductance gfs 38 77"}}
+    rds10: {value: 6.0e-3, vgs: 10, cite: {file: docs/datasheets/Q4_BSC070N10NS5_C534364.pdf, page: 4, match: exact, excerpt: "6.0 7.0 VGS=10V,ID=40A"}}
+  template: |
+    .subckt BSC070N10NS5 D G S
+    M1 D G S {name}
+    .model {name} VDMOS(Vto={vth} Kp={kp} Rd={rd})
+    .ends
+  validation:
+    figure: Rds(on) at Vgs = 6 V, Id = 20 A (not used in the fit)
+    cite: {file: docs/datasheets/Q4_BSC070N10NS5_C534364.pdf, page: 4, match: exact, excerpt: "7.6 10.2 VGS=6V,ID=20A"}
+    measure: rds_mohm
+    accept: [5.7, 10.2]
+    tolerance: "typical 7.6 mohm -25 % up to the 10.2 mohm maximum"
+    bench_notes: "20 A forced into the drain, Vgs 6 V, 25 C"
+    bench: |
+      * BSC070N10NS5 behavioral validation: Rds(on) at 6 V
+      .include {lib}
+      VG G 0 6
+      ID 0 D 20
+      XQ D G 0 BSC070N10NS5
+      .op
+      .control
+      run
+      let rds_mohm = v(d) / 20 * 1000
+      print rds_mohm
+      .endc
+      .end
