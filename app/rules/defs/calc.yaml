@@ -1,0 +1,48 @@
+# Calculators for Re-calculate checks (app/rules/calc.py). Constants are cited; the test in tests/test_rule_data.py
+# checks every excerpt below as well.
+- id: regulator_vout
+  method: calc:regulator_vout
+  description: Buck output voltage, worst case over Vref and resistor tolerance, against the cited supply ranges of the parts on the rail
+  severity: high
+  pass: worst-case Vout inside the intersection of the consumers' recommended ranges
+  params:
+    regulators:
+      U7: {vref: 0.8, vref_min: 0.792, vref_max: 0.808, checks: [PWR-21], check_text: "12.0 V",
+           cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Voltage reference 0.792 0.8 0.808 V"}}
+      U8: {vref: 0.8, vref_min: 0.792, vref_max: 0.808, checks: [PWR-21], check_text: "5.09 V",
+           cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Voltage reference 0.792 0.8 0.808 V"}}
+      U9: {vref: 0.8, vref_min: 0.792, vref_max: 0.808, checks: [PWR-21, CM5-10], check_text: "5.09 V",
+           cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Voltage reference 0.792 0.8 0.808 V"}}
+      U13: {vref: 0.8, vref_min: 0.792, vref_max: 0.808, checks: [GSP-02], check_text: "12.0 V",
+            cite: {file: docs/datasheets/U7_TPS54560DDAR_C31966.pdf, page: 5, match: exact, excerpt: "Voltage reference 0.792 0.8 0.808 V"}}
+      U10: {vref: 0.8, vref_min: 0.784, vref_max: 0.816, checks: [PWR-25], check_text: "3.33 V",
+            cite: [{file: docs/datasheets/U10_TPS62933DRLR_C3200405.pdf, page: 19, match: exact, excerpt: "生成 ±2% 精密反馈电压 VFB"},
+                   {file: docs/datasheets/U10_TPS62933DRLR_C3200405.pdf, page: 19, match: exact, excerpt: "VREF 为 0.8V（内部基准电压）"}]}
+- id: hotswap_current_limit
+  method: calc:sense_current_limit
+  check_ids: [PWR-05]
+  description: Hot-swap electronic breaker trip current (worst case) stays above the fused input load
+  severity: high
+  pass: minimum trip current above the load the input is fused for
+  params:
+    controllers: [U2, U4]
+    vth_min: 0.045
+    vth_max: 0.055
+    load_a: 15
+    check_text: "20 A (18-22 A)"
+    threshold_cite: {file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VPROG = 4 V; VSENSE = VOUT 45 50 55"}
+    load_cite: {file: docs/schematic-reference/schematic-reference.json, section: power_tree, excerpt: "VIN terminal (24 V) -> 15 A fuse"}
+- id: boot0_level
+  method: calc:boot0_level
+  check_ids: [MCU-07]
+  description: BOOT0 reaches a valid high when the compute module drives it through the series resistor against the pull-down
+  severity: medium
+  pass: worst-case level above VIH(BOOT0) at the highest VDD
+  params:
+    series: R418
+    pulldown: R70
+    vdrv: 3.3
+    vdd_max: 3.6
+    check_text: "3.0 V"
+    vih_cite: {file: docs/datasheets/U11_STM32H743IIT6_C89597.pdf, page: 137, match: series, excerpt: "BOOT0 I/O input high level voltage(3) 0.17VDD+ 0.6"}
+    vdd_cite: {file: docs/datasheets/U11_STM32H743IIT6_C89597.pdf, page: 1, match: series, excerpt: "1.62 to 3.6 V application supply and I/Os"}

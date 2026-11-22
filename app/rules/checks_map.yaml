@@ -19,8 +19,8 @@
   rules: []
 - id: PWR-05
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [hotswap_current_limit]
 - id: PWR-06
   type: Reviewer to decide
   method: human
@@ -83,8 +83,8 @@
   rules: []
 - id: PWR-21
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [regulator_vout]
 - id: PWR-22
   type: Re-calculate
   method: human
@@ -99,8 +99,8 @@
   rules: []
 - id: PWR-25
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [regulator_vout]
 - id: PWR-26
   type: Reviewer to decide
   method: human
@@ -147,8 +147,8 @@
   rules: []
 - id: MCU-07
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [boot0_level]
 - id: MCU-08
   type: Reviewer to decide
   method: human
@@ -163,8 +163,8 @@
   rules: []
 - id: GSP-02
   type: Re-calculate
-  method: human
-  rules: []
+  method: rules
+  rules: [regulator_vout]
 - id: GSP-03
   type: Re-calculate
   method: human

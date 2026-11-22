@@ -19,18 +19,19 @@ norm = lambda s: " ".join((s or "").split())
 
 def cites(node, where=""):
     if isinstance(node, dict):
-        if "cite" in node:
-            for c in node["cite"] if isinstance(node["cite"], list) else [node["cite"]]:
-                yield where, c
+        for key in [k for k in node if k == "cite" or k.endswith("_cite")]:
+            for c in node[key] if isinstance(node[key], list) else [node[key]]:
+                yield f"{where}.{key}", c
         for k, v in node.items():
-            if k != "cite":
+            if not (k == "cite" or k.endswith("_cite")):
                 yield from cites(v, f"{where}.{k}")
     elif isinstance(node, list):
         for i, v in enumerate(node):
             yield from cites(v, f"{where}[{i}]")
 
 
-ALL = [(os.path.basename(f), w, c) for f in sorted(glob.glob(os.path.join(HERE, "*.yaml")))
+DEFS = os.path.join(os.path.dirname(HERE), "defs")
+ALL = [(os.path.basename(f), w, c) for f in sorted(glob.glob(os.path.join(HERE, "*.yaml")) + glob.glob(os.path.join(DEFS, "*.yaml")))
        for w, c in cites(yaml.safe_load(open(f, encoding="utf-8")))]
 
 
