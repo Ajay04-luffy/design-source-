@@ -112,3 +112,14 @@ def test_decoupling_part_without_board_pads_needs_review():
     m.pads = {"C1.1": {"x": 0, "y": 0}, "C1.2": {"x": 1, "y": 0}}
     res = run(Context(model=m, ref={}, run_id="t", root="."), load_rules(only={"decoupling"}))
     assert [r.status for r in res] == ["NEEDS-REVIEW"] and "no pad" in res[0].message
+
+
+def test_power_pin_rail_net_name_rail_is_a_plus_minus_10_percent_estimate():
+    from app.rules.engine import Context, load_rules, run
+    parts = {"U1": "74LVC1G08 SOT-23-5", "U2": "74LVC1G08 SOT-23-5", "U3": "74LVC1G08 SOT-23-5"}
+    m = model(parts, [("U1", "5", "VCC", "power_in", "+3V3"), ("U2", "5", "VCC", "power_in", "+5V"), ("U3", "5", "VCC", "power_in", "+12V")])
+    res = {r.refs[0]: r for r in run(Context(model=m, ref={}, run_id="t", root="."), load_rules(only={"power_pin_rail"}))}
+    # 1.65-5.5 V part: 2.97-3.63 V leaves 34 % to 5.5 V and 44 % to 1.65 V -> PASS under the 30 % estimate rule
+    assert res["U1"].status == "PASS" and res["U1"].margin >= 0.3 and any("±10%" in e for e in res["U1"].estimates)
+    assert res["U2"].status == "NEEDS-REVIEW" and res["U2"].margin == 0  # 5 V ±10 % reaches the 5.5 V maximum exactly
+    assert res["U3"].status == "FAIL"  # even 12 V nominal is above 5.5 V

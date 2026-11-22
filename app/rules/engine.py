@@ -1,7 +1,8 @@
 """Declarative rule engine. Rules live in app/rules/defs/*.yaml; each names a registered method.
 Guards applied to every result here (not in the rules):
 - no PASS without TOOL-VERIFIED (run_id) or DATASHEET-CITED evidence (DESIGN-NOTE is context only);
-- no PASS whose verdict rests on a design-note value (detail["design_note_basis"]);
+- no PASS whose verdict rests on a design-note value (detail["design_note_basis"]) or on a requirement that no document
+  in the repo states (detail["uncited_requirement"]);
 - no PASS while a cited value's datasheet test condition is not met or not verified (detail["conditions"]);
 - a result that depends on an estimate is NEEDS-REVIEW unless its margin is at least 30 %;
 - per check, the worst result wins."""
@@ -95,20 +96,26 @@ def load_rules(only=None):
 
 
 def guard(res):
-    """The engine-level evidence rules, applied to every result."""
-    if res.status == "PASS" and not any(e.label in PROOF for e in res.evidence):
-        res.status, res.message = "NEEDS-REVIEW", res.message + " (no tool or datasheet evidence, so not a pass)"
-    if res.status == "PASS" and res.detail.get("design_note_basis"):
-        res.status = "NEEDS-REVIEW"
-        res.message += f" (rests on design-note value(s), context only: {'; '.join(res.detail['design_note_basis'])[:200]})"
-    open_conds = [c for c in res.detail.get("conditions", []) if c["status"] in ("not met", "unverified")]
-    if res.status == "PASS" and open_conds:
-        res.status = "NEEDS-REVIEW"
-        res.message += " (datasheet condition " + "; ".join(f"{c['text']}: {c['status']}{' – ' + c['design'] if c.get('design') else ''}" for c in open_conds)[:240] + ")"
-    if res.status == "PASS" and res.estimates and (res.margin is None or res.margin < ESTIMATE_MIN_MARGIN):
-        m = "unknown" if res.margin is None else f"{res.margin:.0%}"
-        res.status = "NEEDS-REVIEW"
-        res.message += f" (depends on an estimate and the margin is {m}, below {ESTIMATE_MIN_MARGIN:.0%})"
+    """The engine-level evidence rules, applied to every result. A would-be PASS that breaks any of them becomes
+    NEEDS-REVIEW, and every reason is named in the message (the reviewer sees all that is open, not just the first)."""
+    if res.status == "PASS":
+        d, why = res.detail, []
+        if not any(e.label in PROOF for e in res.evidence):
+            why.append("no tool or datasheet evidence, so not a pass")
+        if d.get("design_note_basis"):
+            why.append(f"rests on design-note value(s), context only: {'; '.join(d['design_note_basis'])[:200]}")
+        if d.get("uncited_requirement"):
+            why.append(f"requirement not cited: {'; '.join(d['uncited_requirement'])[:200]}")
+        open_conds = [c for c in d.get("conditions", []) if c["status"] in ("not met", "unverified")]
+        if open_conds:
+            why.append("datasheet condition " + "; ".join(
+                f"{c['text']}: {c['status']}{' – ' + c['design'] if c.get('design') else ''}" for c in open_conds)[:240])
+        if res.estimates and (res.margin is None or res.margin < ESTIMATE_MIN_MARGIN):
+            m = "unknown" if res.margin is None else f"{res.margin:.0%}"
+            why.append(f"depends on an estimate and the margin is {m}, below {ESTIMATE_MIN_MARGIN:.0%}")
+        if why:
+            res.status = "NEEDS-REVIEW"
+            res.message += "".join(f" ({w})" for w in why)
     if res.fix and not res.fix.startswith("AI reasoning:"):
         res.fix = "AI reasoning: " + res.fix
     return res

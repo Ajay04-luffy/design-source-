@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-22: Phase 2 complete
+- **KO-17** (medium, NEEDS-REVIEW, PWR-05, U2/U4): the TPS2493 current-limit threshold is specified at VPROG = 4 V; the design sets VPROG ≈ 0.44 V (R7 100k / R8 12.4k from VREF; R23/R24 on U4), so the power-limit function is active. Cites datasheet p.3 and the netlist. The power-limit calculation is Phase 3.
+- **I²C rise time** results are NEEDS-REVIEW until the I²C specification (NXP UM10204) is in docs/ and cited (DSI_SDA/SCL lost their PASS).
+- **power_pin_rail:** rails known only by their net name use nominal ±10 % as a labelled estimate under the 30 % margin rule. 22 PASSes became NEEDS-REVIEW, mostly +3V3 parts (3.63 V is above the STM32's 3.6 V; 2.97 V is below the TMC5160's 3.0 V VCC_IO). Only a nominal voltage outside the range is a FAIL; no new FAILs.
+- **Verify run:** 198 PASS (was 222), 257 NEEDS-REVIEW, 6 FAIL. Checks passing: PWR-01, MCU-07.
+- **The engine lists every reason** a PASS was withheld (design note, uncited requirement, test condition, estimate margin), not just the first.
+- **Seed-finding excerpts** are now checked against their datasheet pages too.
+- **`docs/DOCUMENTS-NEEDED.md`:** what the owner should add (UM10204, IPC-2152, fab stackup, resistor datasheets, MAX31856, searchable versions of the image-only PDFs, vendor SPICE models).
+- **Vendor SPICE models checked** (`docs-generated/spice-models-needed.md`): the unencrypted TI models for TPS2493, TPS54560 (SLVMCU1) and UCC27524 run in ngspice; the TPS62933, LM74502 and LM74700 models are encrypted.
+
 ## 2026-11-22: Phase 2 review round 1
 - **DESIGN-NOTE label** for the design package's own documents (schematic reference, Schematic-Reference.md, Board-Stackup.md, README, scripts). DATASHEET-CITED is only for `docs/datasheets/` and `hw/ref/`. Design notes are context only: they never satisfy the PASS-needs-evidence guard, and a PASS whose verdict rests on a design-note value is NEEDS-REVIEW. Envelope, UI badge ("DESIGN-NOTE · context only"), reports and server instructions updated.
 - **Clause coverage:** the 13 automated checks are split into statements; results say "covered N of M" and list the open ones. A check passes only when all statements are covered and pass. PWR-05's sense-resistor loss stays uncovered (no resistor datasheet in the package).

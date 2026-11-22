@@ -86,3 +86,15 @@ def test_excerpt_is_on_the_cited_page(yfile, where, c):
 def test_a_wrong_excerpt_would_fail():
     a, b = page_texts(os.path.join(DESIGN_SOURCE, "hw/ref/cm5-datasheet.pdf"), 20)
     assert "max 900 mA per pin" not in a and "max 900 mA per pin" not in b
+
+
+def test_seed_finding_excerpts_are_on_their_pages():
+    """Known findings quote datasheets too: each DATASHEET-CITED excerpt must be on the cited page."""
+    seed = yaml.safe_load(open(os.path.join(os.path.dirname(__file__), "..", "app", "seed", "known_findings.yaml"), encoding="utf-8"))
+    n = 0
+    for f in seed:
+        for e in f.get("evidence", []):
+            if e["label"] == "DATASHEET-CITED" and e["file"].endswith(".pdf"):
+                n += 1
+                assert any(norm(e["excerpt"]) in t for t in page_texts(os.path.join(DESIGN_SOURCE, e["file"]), e["page"])), (f["id"], e["excerpt"])
+    assert n >= 3

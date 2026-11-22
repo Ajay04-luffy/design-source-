@@ -4,6 +4,30 @@ There are no models in the project yet. Put the vendor files in `data/models/<MP
 
 "Vendor source" says where makers normally publish models. It has not been checked part by part: confirm each one and its licence when you download it.
 
+## Checked 22 Nov 2026: which vendor models ngspice can run
+
+Files downloaded from ti.com into a scratch folder (not committed; TI licence terms apply), inspected for PSpice
+encryption (`$CDNENCSTART`), then run in the container's ngspice 42 with `set ngbehavior=psa` on design values.
+"Not tested" means only the vendor's listing was checked.
+
+| Part | Model source | ngspice? | Evidence | Fallback |
+|---|---|---|---|---|
+| TPS2493 (U2, U4) | TI SLUM133B, unencrypted PSpice transient | **Yes, loads and runs** | VREF 4.00 V and VPROG 0.441 V as calculated; the first bench circuit did not start (gate stayed at 0 V): bench or model to debug in Phase 3 | Behavioral (UV/OV comparators, gate current source, timer, power limit) |
+| TPS54560 (U7, U8, U9, U13) | TI SLVMCU1, unencrypted PSpice transient (SLVM811A is encrypted) | **Yes, runs** | 24 V → 12 V bench reached 10.1 V at 3 ms (soft-start not finished; needed gmin fallbacks; an 8 ms run exceeded 10 min) | Averaged buck (for loop/AC) |
+| TPS62933 (U10) | TI SLUM790, **encrypted** | **No** | `$CDNENCSTART_ADV2` blocks | Averaged buck; TI also lists an unencrypted model for the TPS62933F variant (different part: approximation only) |
+| LM74502 (U26, U36) | TI SNOM743, **encrypted** | **No** | `$CDNENCSTART` blocks; unencrypted only under NDA (TI E2E) | Behavioral gate switch |
+| LM74700-Q1 (U1, U3) | TI PSpice model, encrypted; unencrypted not released (TI E2E) | **No** | not downloaded | Behavioral ideal-diode controller |
+| UCC27524 (U27, U28) | TI SLUM510, unencrypted PSpice transient | **Yes, runs** | 1 nF load: 4.2 ns rise, 12 V high | (not needed) |
+| TL431 (U5) | TI unencrypted family model (listed) | Not tested (plain text) | | Behavioral shunt reference |
+| LM393 (U6) | none found | Not tested | | Behavioral comparator |
+| IPB033N10N5LF (Q3, Q6), BSC070N10NS5 | Infineon OptiMOS libraries L0–L3 (plain-text PSpice; vendor validates in SIMetrix/PSpice) | Not tested | Level 0 is the portable one | VDMOS from datasheet Rds(on), Ciss/Crss, Vth |
+| NTMFS5C670NL | onsemi: no SPICE file found on the product page | Not tested | | VDMOS |
+| AO3400A, 2N7002 | AOS: none found; 2N7002: vendor `.model` lines common | Not tested | | VDMOS |
+| MMBTA06, diodes (SS14/SS36/SS210/PDS760, 1N4148W, BAT54S, BZT52C12), TVS | vendor `.model` / Gummel-Poon lines (plain text) | Not tested | | Generic `.model` from datasheet |
+| TMC5160A | none exists | No | | Calculator + behavioral gate driver |
+| TCAN1044V, USBLC6-2, TPD4E05U06, 74LVC/AHCT | IBIS only | No (ngspice has no IBIS reader) | | Lumped C / calculators |
+| Inductors, polyfuses | datasheet only | — | | Ideal L + DCR; resistor (no trip), flagged |
+
 ## Priority 1: power path (checks PWR-*, GSP-*)
 
 | Part | Refs | Simulations | Vendor source (typical) | Stand-in until then |

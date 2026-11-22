@@ -60,7 +60,9 @@ def test_i2c_pullup_100k_fails_2k2_passes(board):
     res = {r.nets[0]: r for r in run(board, "i2c_pullup")}
     sda = res["I2C_SDA"]  # U12's 8 pF is specified at Vcc = 5.0 V and 25 °C; U12 runs on 3.3 V
     assert sda.status == "NEEDS-REVIEW" and sda.margin >= 0.3 and "Vcc = 5.0V: not met" in sda.message
-    assert res["DSI_SDA"].status == "PASS"  # no conditioned capacitance on that bus
+    dsi = res["DSI_SDA"]  # no conditioned capacitance there, but the 300 ns limit itself is not cited (UM10204 not in docs/)
+    assert dsi.status == "NEEDS-REVIEW" and "requirement not cited" in dsi.message and "UM10204" in dsi.message
+    assert all(r.status != "PASS" for r in res.values())
     m2 = copy.deepcopy(board)
     m2.parts["R73"]["value"] = "100k"
     r = {x.nets[0]: x for x in run(m2, "i2c_pullup")}["I2C_SDA"]

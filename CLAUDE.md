@@ -1,6 +1,6 @@
 # PCB Review Assistant
 
-**Status (22 Nov 2026): Phase 2 built and live at https://review.zdime.in, awaiting the owner's review.** Phase 2 adds the rule engine (13 of 111 checks automated), PDF reports, 16 MCP tools and mutation tests (7/7 caught). **Next: Phase 3** (SPICE).
+**Status (22 Nov 2026): Phase 2 complete and live at https://review.zdime.in** (rule engine, 13 of 111 checks automated, PDF reports, 16 MCP tools, mutation tests 7/7). **Next: Phase 3** (SPICE and the "Re-calculate" checks). Documents the owner should add: `docs/DOCUMENTS-NEEDED.md`. Vendor SPICE models checked for ngspice: `docs-generated/spice-models-needed.md`.
 
 A web app plus a remote MCP server that help a professor review the rev A 3D-printer mainboard (in `design-source/`). The professor chats in his own Claude app, which calls our tools through a custom connector. The full spec is in `pcb-review-assistant-prompt.md`.
 
@@ -153,5 +153,6 @@ Code under `app/`, `tests/` and `docs/` is bind-mounted, so restart a service to
   - **PWR-05's load** is the fuse rating in the netlist value (F1/F2 "15A"), not the power-tree note.
   - **track_current: 0 % tolerance** (as `hc_check.py`): HE0_P 3.45 < 3.5 mm is a FAIL.
   - **Per-pin rules** (decoupling, power_pin_rail) put the pin in `detail["subject"]`, which is part of the fingerprint.
+  - **Owner decisions (round 2):** design-note values block a PASS; only test-point conditions block a PASS (validity ranges don't). I²C rise-time results stay NEEDS-REVIEW until NXP UM10204 is in docs/ (`detail["uncited_requirement"]`). Rails known only by net name are nominal ±10 % (a labelled estimate, 30 % margin rule) until Phase 3 computes real ranges; only the nominal outside the limit is a FAIL. The engine names every reason a PASS was withheld. KO-17: TPS2493 VPROG ≈ 0.44 V (power limit active); the PLIM/SOA calculation is Phase 3.
   - **Symbol-font junk** (`/c45 /g90 /uni…`) counts as garbled text: 43 pages in 7 datasheets re-extracted with pdftotext.
 - **Mutation 6 narrows a BRK_M 2.0 mm segment, not +24V_HTR:** the heater bus current flows in pours, and every +24V_HTR track outside them is a 0.15–0.4 mm side link, so narrowing one is correctly not a defect.

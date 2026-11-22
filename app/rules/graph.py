@@ -367,6 +367,9 @@ def pull_resistors(ctx, rule):
 
 # --------------------------------------------------------------------------- supply limits and domains
 
+NAME_RAIL_TOL = 0.10  # a rail known only by its net name: nominal ±10 % (an estimate) until Phase 3 computes real ranges
+
+
 @method("graph:power_pin_rail")
 def power_pin_rail(ctx, rule):
     """Each IC power pin: the rail's maximum (cited) against the part's recommended operating range (cited).
@@ -390,19 +393,26 @@ def power_pin_rail(ctx, rule):
                               evidence=[ctx.tool(f"netlist: {p['ref']}.{p['pin']} power_in on {p['net']}")]))
             continue
         (rmin, rmax, rcite), (pl, pcite) = rail, lim
-        margin = (pl["max"] - rmax) / pl["max"]
+        est, nominal = [], None
+        if rcite is None:  # rail voltage from the net name only: assume nominal +-10 % until Phase 3 calculates rail ranges
+            nominal, rmin, rmax = rmin, rmin * (1 - NAME_RAIL_TOL), rmax * (1 + NAME_RAIL_TOL)
+            est.append(f"ESTIMATE: {p['net']} = {nominal:g} V nominal ±{NAME_RAIL_TOL:.0%} (from the net name; real range in Phase 3)")
+        margin = min((pl["max"] - rmax) / pl["max"], (rmin - pl["min"]) / rmin)
         ev = [ctx.tool(f"netlist: {p['ref']}.{p['pin']} on {p['net']}"), data.citation(pcite)] + ([data.citation(rcite)] if rcite else [])
         note = rcite and not is_vendor(rcite["file"])
-        src = "design note" if note else "cited" if rcite else "from the net name"
+        src = "design note" if note else "cited" if rcite else "net name ±10 % estimate"
         msg = (f"{where} on {p['net']}: rail {rmin:g}–{rmax:g} V ({src}) vs recommended {pl['min']:g}–{pl['max']:g} V; "
-               f"headroom {margin:.1%}")
-        if rmax > pl["max"] or rmin < pl["min"]:
-            status = "FAIL"
+               f"margin {margin:.1%}")
+        if nominal is not None and not pl["min"] <= nominal <= pl["max"]:
+            status = "FAIL"  # even the nominal voltage is outside the range
+        elif rmax > pl["max"] or rmin < pl["min"]:
+            status = "NEEDS-REVIEW" if nominal is not None else "FAIL"  # only the estimated tolerance band crosses the limit
+            msg += " (the estimated ±10 % band crosses the limit)" if nominal is not None else ""
         elif margin < min_margin:
             status, msg = "NEEDS-REVIEW", msg + f" (below the {min_margin:.0%} review threshold)"
         else:
             status = "PASS"
-        out.append(Result(rule.id, status, msg, refs=[p["ref"]], nets=[p["net"]], evidence=ev, margin=round(margin, 4),
+        out.append(Result(rule.id, status, msg, refs=[p["ref"]], nets=[p["net"]], evidence=ev, margin=round(margin, 4), estimates=est,
                           detail={"design_note_basis": [f"{p['net']} {rmin:g}–{rmax:g} V: {rcite['excerpt'][:80]}"]} if note else {},
                           fix=None if status == "PASS" else f"check {where}'s supply against its datasheet limit"))
     for r in out:  # one result per pin: the pin is part of the fingerprint (findings and run-to-run comparison)

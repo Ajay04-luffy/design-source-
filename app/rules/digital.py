@@ -163,6 +163,8 @@ def i2c_pullup(ctx, rule):
                               f"{line}: rise time {tr:.0f} ns (R {r/1e3:.2f} k worst case, C {cpf:.0f} pF) vs {limit} ns; margin {mg:.0%}",
                               refs=[c[0][0] for c in ups], nets=[line], evidence=ev, estimates=est, margin=round(mg, 4),
                               detail={"rise_ns": round(tr, 1), "r_ohm": round(r), "c_pf": round(cpf, 1), "trace_mm": round(length, 1),
-                                      "conditions": conds},
+                                      "conditions": conds,
+                                      # the 300 ns limit is the I2C specification, which is not in docs/ yet
+                                      "uncited_requirement": [f"I2C {a['mode']}-mode rise time {limit} ns (NXP UM10204 not in docs/)"]},
                               fix=None if tr <= limit else f"lower the pull-up on {line} (rise time {tr:.0f} ns > {limit} ns)"))
     return out

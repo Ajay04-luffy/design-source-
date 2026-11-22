@@ -147,3 +147,15 @@
     - {x: 308.6, y: 203.45, net: M10_OA1, label: 'M10_OA1 via: 2 off-centre track ends (F.Cu)'}
     - {x: 39.375, y: 130.23, net: VMOT_GATE, label: 'VMOT_GATE via: 2 off-centre track ends (In2.Cu)'}
     - {x: 59.43, y: 120.664, net: VMOT_P, label: 'VMOT_P via: 1 off-centre track end (In3.Cu)'}
+- id: KO-17
+  check_id: PWR-05
+  title: "TPS2493 current-limit threshold (45-55 mV) is specified at VPROG = 4 V, but the design sets VPROG ≈ 0.44 V (R7 100k / R8 12.4k from VREF; R23/R24 on U4), so the power-limit function is active"
+  severity: medium
+  verdict: NEEDS-REVIEW
+  refs: [U2, U4, R7, R8, R23, R24]
+  nets: [HSI_PROG, HSI_REF, HSM_PROG, HSM_REF]
+  note: "PWR-05's 18-22 A trip range uses the threshold measured without power limiting. With VPROG ≈ 0.44 V the datasheet's power-limiting rows apply (25 mV typical at VPROG = 2.4 V / 0.9 V with VOUT well below VCC), so the trip current during start-up or a short depends on the FET's VDS. The power-limit calculation (PLIM, IPB033N10N5LF SOA, check PWR-07) is Phase 3."
+  evidence:
+    - {label: DATASHEET-CITED, file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "VPROG = 4 V; VSENSE = VOUT 45 50 55"}
+    - {label: DATASHEET-CITED, file: docs/datasheets/U2_TPS2493PWR_C2653563.pdf, page: 3, match: exact, excerpt: "Reference voltage 0 ≤ IVREF ≤ 1 mA 3.9 4 4.1"}
+    - {label: TOOL-VERIFIED, tool: ingest, excerpt: "netlist: U2.3 PROG on HSI_PROG: R7 100k to HSI_REF (U2.2 VREF), R8 12.4k to GND; U4.3 PROG on HSM_PROG: R23 100k to HSM_REF (U4.2 VREF), R24 12.4k to GND -> VPROG = 3.9-4.1 V x 12.4/112.4 = 0.43-0.45 V"}
